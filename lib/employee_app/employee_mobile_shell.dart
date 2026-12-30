@@ -449,9 +449,7 @@ class EmployeeMobileShell extends ConsumerWidget {
       if (member.role == UserRole.admin ||
           member.role == UserRole.accountant)
         'financialAccounts',
-      if (member.role == UserRole.admin ||
-          member.role == UserRole.itAdmin ||
-          member.role == UserRole.hrManager)
+      if (member.role != UserRole.clientViewer)
         'resignation',
       ...navTabs,
     ];

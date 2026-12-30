@@ -157,12 +157,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _ProfileSettingsSection(member: member, onLogout: _logout),
                     const SizedBox(height: 12),
                     _PresenceControlCard(member: member),
-                    if (member.role.isContributor &&
-                        member.role != UserRole.accountant)
-                      _ResignationSubmitCard(
-                        member: member,
-                        companyId: state.company.companyId,
-                      ),
                     if (!kIsWeb) ...[
                       const SizedBox(height: 12),
                       const _CrashlyticsDiagnosticsCard(),
@@ -279,92 +273,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
 
 
-class _ResignationSubmitCard extends StatelessWidget {
-  const _ResignationSubmitCard({
-    required this.member,
-    required this.companyId,
-  });
-
-  final Member member;
-  final String companyId;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.danger.withOpacity(.06),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.danger.withOpacity(.18)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Resignation',
-              style: TextStyle(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          const Text(
-            'Submit your resignation request. Tagged admins can review and respond.',
-            style: TextStyle(
-              color: AppTheme.muted,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: () => _submit(context),
-            icon: const Icon(Icons.exit_to_app_rounded),
-            label: const Text('Submit Resignation'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _submit(BuildContext context) async {
-    final reason = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Submit Resignation'),
-        content: TextField(
-          controller: reason,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'Reason',
-            hintText: 'Enter your resignation reason',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Submit'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await FirebaseFirestore.instance
-        .doc('companies/$companyId/resignationRequests/${member.uid}')
-        .set({
-      'employeeUid': member.uid,
-      'employeeName': member.displayName,
-      'employeeEmail': member.email,
-      'reason': reason.text.trim(),
-      'status': 'pending',
-      'requestedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Resignation request submitted.')),
-      );
-    }
-  }
-}
 
 class _SettingsTextBadge extends StatelessWidget {
   const _SettingsTextBadge({required this.label, required this.color});
