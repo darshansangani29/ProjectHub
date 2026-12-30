@@ -191,11 +191,8 @@ class BrewHavenChatService {
   // Primary Model
   static const String primaryModel = 'openai/gpt-oss-120b';
 
-  // Fallback Models to cycle through if primary fails
-  static const List<String> fallbackModels = [
-    'groq/compound',
-    'meta-llama/llama-4-scout-17b-16e-instruct',
-  ];
+  // Only the verified model is enabled for this Groq project.
+  static const List<String> fallbackModels = [];
 
   static const String _chatUrlOverride = String.fromEnvironment(
     'BREW_HAVEN_CHAT_URL',
@@ -550,7 +547,7 @@ PMS SCENARIO PLAYBOOK (HANDLE EVERY WORKSPACE SCENARIO WITH PRECISION):
 
     if (compacted['tasks'] is List) {
       final allTasks = (compacted['tasks'] as List).whereType().toList();
-      if (allTasks.length > 45) {
+      if (allTasks.length > 25) {
         allTasks.sort((a, b) {
           int score(Map t) {
             final overdue = t['isOverdue'] == true ? 100 : 0;
@@ -567,29 +564,36 @@ PMS SCENARIO PLAYBOOK (HANDLE EVERY WORKSPACE SCENARIO WITH PRECISION):
 
           return score(b).compareTo(score(a));
         });
-        compacted['tasks'] = allTasks.take(45).toList();
+        compacted['tasks'] = allTasks.take(25).toList();
         compacted['tasksTruncatedFrom'] = allTasks.length;
       }
     }
 
     if (compacted['notifications'] is List) {
       final list = compacted['notifications'] as List;
-      if (list.length > 15) {
-        compacted['notifications'] = list.take(15).toList();
+      if (list.length > 8) {
+        compacted['notifications'] = list.take(8).toList();
       }
     }
 
     if (compacted['tickets'] is List) {
       final list = compacted['tickets'] as List;
-      if (list.length > 20) {
-        compacted['tickets'] = list.take(20).toList();
+      if (list.length > 10) {
+        compacted['tickets'] = list.take(10).toList();
       }
     }
 
     if (compacted['members'] is List) {
       final list = compacted['members'] as List;
-      if (list.length > 35) {
-        compacted['members'] = list.take(35).toList();
+      if (list.length > 20) {
+        compacted['members'] = list.take(20).toList();
+      }
+    }
+
+    if (compacted['projects'] is List) {
+      final list = compacted['projects'] as List;
+      if (list.length > 15) {
+        compacted['projects'] = list.take(15).toList();
       }
     }
 

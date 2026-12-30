@@ -804,8 +804,28 @@ class _BrewHavenChatSheetState extends ConsumerState<BrewHavenChatSheet> {
     });
   }
 
-  Map<String, dynamic> _buildProjectContext(WorkspaceState state) {
+  Map<String, dynamic> _buildProjectContext(
+    WorkspaceState state,
+    String message,
+  ) {
     final member = state.currentMember;
+    final lowerMessage = message.trim().toLowerCase();
+    final wantsTasks = RegExp(
+      r'\b(task|tasks|todo|work|deadline|overdue|assigned|complete|timer)\b',
+    ).hasMatch(lowerMessage);
+    final wantsProjects = RegExp(
+      r'\b(project|projects|phase|milestone|progress|delivery)\b',
+    ).hasMatch(lowerMessage);
+    final wantsMembers = RegExp(
+      r'\b(member|members|employee|employees|team|teams|staff|people|who)\b',
+    ).hasMatch(lowerMessage);
+    final specificIntent = wantsTasks || wantsProjects || wantsMembers;
+    final includeTasks = wantsTasks || wantsProjects || !specificIntent;
+    final includeProjects =
+        wantsProjects || wantsTasks || !specificIntent;
+    final includeMembers =
+        wantsMembers || wantsTasks || !specificIntent;
+
     final projectSummaries = state.visibleProjects
         .map((project) => <String, dynamic>{
               'projectId': project.projectId,
@@ -818,6 +838,7 @@ class _BrewHavenChatSheetState extends ConsumerState<BrewHavenChatSheet> {
               'completedTasks': project.completedTasks,
               'dueDate': project.dueDate.toIso8601String(),
             })
+        .take(includeProjects ? (wantsProjects ? 15 : 10) : 0)
         .toList();
 
     final taskSummaries = state.visibleTasks
@@ -832,6 +853,7 @@ class _BrewHavenChatSheetState extends ConsumerState<BrewHavenChatSheet> {
               'dueDate': task.dueDate.toIso8601String(),
               'assignedToIds': task.assignedToIds,
             })
+        .take(includeTasks ? (wantsTasks ? 25 : 15) : 0)
         .toList();
 
     final memberSummaries = state.members
@@ -843,6 +865,7 @@ class _BrewHavenChatSheetState extends ConsumerState<BrewHavenChatSheet> {
               'isOnline': item.isOnline,
               'status': item.status,
             })
+        .take(includeMembers ? (wantsMembers ? 20 : 10) : 0)
         .toList();
 
     return <String, dynamic>{
@@ -949,7 +972,7 @@ class _BrewHavenChatSheetState extends ConsumerState<BrewHavenChatSheet> {
       final response = await BrewHavenChatService.sendMessage(
         message: incomingText,
         history: history,
-        projectContext: _buildProjectContext(workspace),
+        projectContext: _buildProjectContext(workspace, incomingText),
       );
 
       final executedResults = <AgentActionExecutionResult>[];

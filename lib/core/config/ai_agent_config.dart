@@ -39,11 +39,8 @@ class AiAgentConfig {
   /// Primary LLM model for Project AI Copilot
   static const String primaryModel = 'openai/gpt-oss-120b';
 
-  /// Sequential fallback models if primary model is rate-limited or unreachable
-  static const List<String> fallbackModels = <String>[
-    'groq/compound',
-    'meta-llama/llama-4-scout-17b-16e-instruct',
-  ];
+  /// Verified Groq model currently available for this project.
+  static const List<String> fallbackModels = <String>[];
 
   /// Ordered model chain: primary followed by fallbacks
   static List<String> get modelChain => <String>[
