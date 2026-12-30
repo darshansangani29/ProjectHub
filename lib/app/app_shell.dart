@@ -32,6 +32,73 @@ import 'package:project_management_dashboard/features/timeline/presentation/real
 import 'package:project_management_dashboard/features/billing/presentation/billing_screen.dart';
 import 'package:project_management_dashboard/features/billing/presentation/plan_selection_screen.dart';
 import 'package:project_management_dashboard/features/campaigns/presentation/campaigns_screen.dart';
+import 'package:project_management_dashboard/features/accounts/presentation/financial_accounts_screen.dart';
+
+const _hrPortalSections = <MainSection>[
+  MainSection.dashboard,
+  MainSection.employees,
+  MainSection.appraisals,
+  MainSection.attendance,
+  MainSection.teams,
+  MainSection.reports,
+  MainSection.notifications,
+  MainSection.tickets,
+  MainSection.aiCopilot,
+  MainSection.profile,
+];
+const _managerPortalSections = <MainSection>[
+  MainSection.dashboard,
+  MainSection.projects,
+  MainSection.tasks,
+  MainSection.kanban,
+  MainSection.timeline,
+  MainSection.appraisals,
+  MainSection.meetings,
+  MainSection.teams,
+  MainSection.employees,
+  MainSection.tickets,
+  MainSection.aiCopilot,
+  MainSection.reports,
+  MainSection.notifications,
+  MainSection.profile,
+];
+const _teamLeadPortalSections = <MainSection>[
+  MainSection.dashboard,
+  MainSection.projects,
+  MainSection.tasks,
+  MainSection.kanban,
+  MainSection.timeline,
+  MainSection.appraisals,
+  MainSection.meetings,
+  MainSection.teams,
+  MainSection.employees,
+  MainSection.tickets,
+  MainSection.aiCopilot,
+  MainSection.reports,
+  MainSection.notifications,
+  MainSection.profile,
+];
+const _itAdminPortalSections = <MainSection>[
+  MainSection.dashboard,
+  MainSection.employees,
+  MainSection.attendance,
+  MainSection.teams,
+  MainSection.tickets,
+  MainSection.aiCopilot,
+  MainSection.reports,
+  MainSection.notifications,
+  MainSection.settings,
+  MainSection.profile,
+];
+const _itSupportPortalSections = <MainSection>[
+  MainSection.dashboard,
+  MainSection.employees,
+  MainSection.teams,
+  MainSection.tickets,
+  MainSection.aiCopilot,
+  MainSection.notifications,
+  MainSection.profile,
+];
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -83,8 +150,40 @@ class _AppShellState extends ConsumerState<AppShell> {
       }
     });
 
-    if (!state.isPortalPostActive(currentMember.role) ||
-        !PermissionService.canAccessSection(currentMember, section)) {
+    final rolePortalSections = switch (currentMember.role) {
+      UserRole.hrManager => _hrPortalSections,
+      UserRole.projectManager => _managerPortalSections,
+      UserRole.teamLead => _teamLeadPortalSections,
+      UserRole.itAdmin => _itAdminPortalSections,
+      UserRole.itSupport => _itSupportPortalSections,
+      UserRole.admin => const <MainSection>[
+          MainSection.dashboard,
+          MainSection.projects,
+          MainSection.tasks,
+          MainSection.kanban,
+          MainSection.timeline,
+          MainSection.appraisals,
+          MainSection.meetings,
+          MainSection.teams,
+          MainSection.employees,
+          MainSection.attendance,
+          MainSection.financialAccounts,
+          MainSection.tickets,
+          MainSection.aiCopilot,
+          MainSection.reports,
+          MainSection.notifications,
+          MainSection.campaigns,
+          MainSection.settings,
+          MainSection.profile,
+        ],
+      _ => null,
+    };
+    final roleSectionAllowed =
+        rolePortalSections == null || rolePortalSections.contains(section);
+    if ((!state.isPortalPostActive(currentMember.role) &&
+            rolePortalSections == null) ||
+        !PermissionService.canAccessSection(currentMember, section) ||
+        !roleSectionAllowed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ref.read(currentSectionProvider.notifier).state = MainSection.dashboard;
       });
@@ -136,10 +235,49 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
     );
 
-    final sections = MainSection.values
+    final roleSections = switch (currentMember.role) {
+      UserRole.hrManager => _hrPortalSections,
+      UserRole.projectManager => _managerPortalSections,
+      UserRole.teamLead => _teamLeadPortalSections,
+      UserRole.itAdmin => _itAdminPortalSections,
+      UserRole.itSupport => _itSupportPortalSections,
+      UserRole.admin => const <MainSection>[
+          MainSection.dashboard,
+          MainSection.projects,
+          MainSection.tasks,
+          MainSection.kanban,
+          MainSection.timeline,
+          MainSection.appraisals,
+          MainSection.meetings,
+          MainSection.teams,
+          MainSection.employees,
+          MainSection.attendance,
+          MainSection.financialAccounts,
+          MainSection.tickets,
+          MainSection.aiCopilot,
+          MainSection.reports,
+          MainSection.notifications,
+          MainSection.campaigns,
+          MainSection.settings,
+          MainSection.profile,
+        ],
+      _ => MainSection.values,
+    };
+    final isRolePortal = switch (currentMember.role) {
+      UserRole.hrManager ||
+      UserRole.projectManager ||
+      UserRole.teamLead ||
+      UserRole.itAdmin ||
+      UserRole.itSupport ||
+      UserRole.admin =>
+        true,
+      _ => false,
+    };
+    final sections = roleSections
         .where(
           (item) =>
-              state.isPortalPostActive(currentMember.role) &&
+              (state.isPortalPostActive(currentMember.role) ||
+                  isRolePortal) &&
               PermissionService.canAccessSection(currentMember, item),
         )
         .toList(growable: false);
@@ -393,6 +531,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       MainSection.teams => const TeamsScreen(),
       MainSection.employees => const EmployeesScreen(),
       MainSection.attendance => const AttendanceScreen(),
+      MainSection.financialAccounts => const FinancialAccountsScreen(),
       MainSection.tickets => const TicketsScreen(),
       MainSection.aiCopilot => BrewHavenChatSheet(
           isEmbeddedPage: true,
@@ -740,6 +879,7 @@ class _SideBarState extends State<_SideBar>
   Widget _buildTimelineCompositedRail(BuildContext context) {
     const sideInset = 14.0;
     final hiddenDistance = widget.expandedWidth - widget.collapsedWidth;
+    final companyAdminNav = widget.member.role == UserRole.admin;
 
     final expandedNavigation = Padding(
       padding: const EdgeInsets.all(14),
@@ -797,6 +937,12 @@ class _SideBarState extends State<_SideBar>
                 width: widget.expandedWidth,
                 child: Card(
                   clipBehavior: Clip.hardEdge,
+                  color: companyAdminNav
+                      ? const Color(0xFF0B1728)
+                      : null,
+                  surfaceTintColor: companyAdminNav
+                      ? Colors.transparent
+                      : null,
                   margin: widget.placeOnRight
                       ? const EdgeInsets.fromLTRB(0, 12, sideInset, 14)
                       : const EdgeInsets.fromLTRB(sideInset, 12, 0, 14),
@@ -832,6 +978,7 @@ class _SideBarState extends State<_SideBar>
     const sideInset = 14.0;
     final expandedContentWidth = widget.expandedWidth - sideInset;
     final collapsedContentWidth = widget.collapsedWidth - sideInset;
+    final companyAdminNav = widget.member.role == UserRole.admin;
 
     final expandedNavigation = Padding(
       padding: const EdgeInsets.all(14),
@@ -886,6 +1033,12 @@ class _SideBarState extends State<_SideBar>
               width: railWidth,
               child: Card(
                 clipBehavior: Clip.hardEdge,
+                color: companyAdminNav
+                    ? const Color(0xFF0B1728)
+                    : null,
+                surfaceTintColor: companyAdminNav
+                    ? Colors.transparent
+                    : null,
                 margin: widget.placeOnRight
                     ? const EdgeInsets.fromLTRB(0, 12, sideInset, 14)
                     : const EdgeInsets.fromLTRB(sideInset, 12, 0, 14),
@@ -970,15 +1123,66 @@ class _NavList extends ConsumerWidget {
             ? workspace.company.name
             : 'Company Workspace');
 
-    final sections = MainSection.values
+    final roleSections = switch (member.role) {
+      UserRole.hrManager => _hrPortalSections,
+      UserRole.projectManager => _managerPortalSections,
+      UserRole.teamLead => _teamLeadPortalSections,
+      UserRole.itAdmin => _itAdminPortalSections,
+      UserRole.itSupport => _itSupportPortalSections,
+      UserRole.admin => const <MainSection>[
+          MainSection.dashboard,
+          MainSection.projects,
+          MainSection.tasks,
+          MainSection.kanban,
+          MainSection.timeline,
+          MainSection.appraisals,
+          MainSection.meetings,
+          MainSection.teams,
+          MainSection.employees,
+          MainSection.attendance,
+          MainSection.financialAccounts,
+          MainSection.tickets,
+          MainSection.aiCopilot,
+          MainSection.reports,
+          MainSection.notifications,
+          MainSection.campaigns,
+          MainSection.settings,
+          MainSection.profile,
+        ],
+      _ => MainSection.values,
+    };
+    final isRolePortal = switch (member.role) {
+      UserRole.hrManager ||
+      UserRole.projectManager ||
+      UserRole.teamLead ||
+      UserRole.itAdmin ||
+      UserRole.itSupport ||
+      UserRole.admin =>
+        true,
+      _ => false,
+    };
+    final sections = roleSections
         .where(
           (item) =>
-              workspace.isPortalPostActive(member.role) &&
+              (workspace.isPortalPostActive(member.role) ||
+                  isRolePortal) &&
               PermissionService.canAccessSection(member, item),
         )
         .toList(growable: false);
     final compactLabels =
         collapsed && displayMode == NavigationDisplayMode.compact;
+    final companyAdminNav = [
+      UserRole.admin,
+      UserRole.projectManager,
+      UserRole.teamLead,
+      UserRole.itAdmin,
+      UserRole.itSupport,
+      UserRole.hrManager,
+    ].contains(member.role);
+    final navSelectedColor =
+        companyAdminNav ? const Color(0xFF246BFD) : null;
+    final navInactiveColor =
+        companyAdminNav ? const Color(0xFFB8C4D4) : null;
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -1015,19 +1219,33 @@ class _NavList extends ConsumerWidget {
               : ListTile(
                   key: const ValueKey('expanded-brand'),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.workspaces_rounded),
+                  leading: CircleAvatar(
+                    backgroundColor: companyAdminNav
+                        ? const Color(0xFF1E293B)
+                        : null,
+                    foregroundColor: companyAdminNav
+                        ? Colors.white
+                        : null,
+                    child: const Icon(Icons.workspaces_rounded),
                   ),
                   title: Text(
                     companyName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: companyAdminNav ? Colors.white : null,
+                    ),
                   ),
                   subtitle: Text(
                     member.role.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: companyAdminNav
+                          ? const Color(0xFF94A3B8)
+                          : null,
+                    ),
                   ),
                   onTap: () {},
                 ),
@@ -1046,6 +1264,11 @@ class _NavList extends ConsumerWidget {
                       : 'Collapse navigation',
               child: IconButton(
                 onPressed: onToggle,
+                style: companyAdminNav
+                    ? IconButton.styleFrom(
+                        foregroundColor: const Color(0xFFB8C4D4),
+                      )
+                    : null,
                 icon: AnimatedRotation(
                   duration: motion.contentDuration,
                   turns: collapsed ? 0 : .5,
@@ -1079,24 +1302,49 @@ class _NavList extends ConsumerWidget {
                       key: ValueKey('collapsed-${section.name}'),
                       section: section,
                       selected: selected == section,
+                      companyAdminNav: companyAdminNav,
                       showLabel: compactLabels,
                       onTap: () => _openSection(context, ref, section),
                     )
                   : ListTile(
                       key: ValueKey('expanded-${section.name}'),
                       selected: selected == section,
-                      selectedTileColor: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withOpacity(.10),
+                      selectedTileColor: companyAdminNav
+                          ? navSelectedColor
+                          : Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withOpacity(.10),
+                      selectedColor: companyAdminNav
+                          ? Colors.white
+                          : null,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      leading: Icon(section.icon),
+                      leading: Icon(
+                        section.icon,
+                        color: companyAdminNav
+                            ? (selected == section
+                                ? Colors.white
+                                : navInactiveColor)
+                            : null,
+                      ),
                       title: Text(
                         section.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: companyAdminNav
+                              ? (selected == section
+                                  ? Colors.white
+                                  : navInactiveColor)
+                              : null,
+                          fontWeight: companyAdminNav
+                              ? (selected == section
+                                  ? FontWeight.w800
+                                  : FontWeight.w600)
+                              : null,
+                        ),
                       ),
                       onTap: () => _openSection(context, ref, section),
                     ),
@@ -1123,12 +1371,14 @@ class _CollapsedNavItem extends StatelessWidget {
     super.key,
     required this.section,
     required this.selected,
+    required this.companyAdminNav,
     required this.showLabel,
     required this.onTap,
   });
 
   final MainSection section;
   final bool selected;
+  final bool companyAdminNav;
   final bool showLabel;
   final VoidCallback onTap;
 
@@ -1141,7 +1391,9 @@ class _CollapsedNavItem extends StatelessWidget {
       waitDuration: const Duration(milliseconds: 350),
       child: Material(
         color: selected
-            ? colorScheme.primary.withOpacity(.10)
+            ? (companyAdminNav
+                ? const Color(0xFF246BFD)
+                : colorScheme.primary.withOpacity(.10))
             : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
@@ -1157,7 +1409,11 @@ class _CollapsedNavItem extends StatelessWidget {
                         Icon(
                           section.icon,
                           size: 20,
-                          color: selected ? colorScheme.primary : null,
+                          color: selected
+                              ? (companyAdminNav ? Colors.white : null)
+                              : (companyAdminNav
+                                  ? const Color(0xFFB8C4D4)
+                                  : null),
                         ),
                         const SizedBox(height: 3),
                         Text(
@@ -1167,14 +1423,22 @@ class _CollapsedNavItem extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w800,
-                            color: selected ? colorScheme.primary : null,
+                            color: selected
+                                ? (companyAdminNav ? Colors.white : null)
+                                : (companyAdminNav
+                                    ? const Color(0xFFB8C4D4)
+                                    : null),
                           ),
                         ),
                       ],
                     )
                   : Icon(
                       section.icon,
-                      color: selected ? colorScheme.primary : null,
+                      color: selected
+                          ? (companyAdminNav ? Colors.white : null)
+                          : (companyAdminNav
+                              ? const Color(0xFFB8C4D4)
+                              : null),
                     ),
             ),
           ),

@@ -837,6 +837,17 @@ class _MemberChip extends StatelessWidget {
               color: isLead ? AppTheme.blue : color,
             ),
           ),
+          const SizedBox(width: 4),
+          Text(
+            member.appraisalStatus == 'notReviewed'
+                ? '• Appraisal: Not reviewed'
+                : '• Appraisal: ${_appraisalStatusLabel(member.appraisalStatus)} ${member.appraisalScore}%',
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.violet,
+            ),
+          ),
           if (onRemove != null) ...[
             const SizedBox(width: 4),
             InkWell(
@@ -850,3 +861,11 @@ class _MemberChip extends StatelessWidget {
     );
   }
 }
+
+String _appraisalStatusLabel(String status) => switch (status) {
+      'promotionReady' => 'Promotion ready',
+      'improvementPlan' => 'Improvement plan',
+      'reviewed' => 'Reviewed',
+      'notReviewed' => 'Not reviewed',
+      _ => status.trim().isEmpty ? 'Not reviewed' : status,
+    };

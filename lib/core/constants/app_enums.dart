@@ -6,6 +6,8 @@ enum UserRole {
   superAdmin,
   admin,
   itAdmin,
+  itSupport,
+  accountant,
   projectManager,
   teamLead,
   developer,
@@ -34,6 +36,7 @@ enum MainSection {
   teams,
   employees,
   attendance,
+  financialAccounts,
   tickets,
   aiCopilot,
   reports,
@@ -50,6 +53,8 @@ extension UserRoleX on UserRole {
         UserRole.superAdmin => 'Super Admin',
         UserRole.admin => 'Company Admin',
         UserRole.itAdmin => 'IT Admin',
+        UserRole.itSupport => 'IT Support',
+        UserRole.accountant => 'Accountant',
         UserRole.projectManager => 'Project Manager',
         UserRole.teamLead => 'Team Lead',
         UserRole.developer => 'Developer',
@@ -65,6 +70,8 @@ extension UserRoleX on UserRole {
         UserRole.superAdmin => 'Super',
         UserRole.admin => 'Admin',
         UserRole.itAdmin => 'IT',
+        UserRole.itSupport => 'Support',
+        UserRole.accountant => 'Accounts',
         UserRole.projectManager => 'PM',
         UserRole.teamLead => 'TL',
         UserRole.developer => 'Dev',
@@ -80,6 +87,8 @@ extension UserRoleX on UserRole {
         UserRole.superAdmin => 'Administration',
         UserRole.admin => 'Administration',
         UserRole.itAdmin => 'IT & Infrastructure',
+        UserRole.itSupport => 'IT & Support',
+        UserRole.accountant => 'Finance & Accounts',
         UserRole.devOps => 'IT & Infrastructure',
         UserRole.projectManager => 'Delivery Management',
         UserRole.teamLead => 'Delivery Management',
@@ -98,6 +107,10 @@ extension UserRoleX on UserRole {
           'Company workspace admin with users, roles, projects, reports, and settings access.',
         UserRole.itAdmin =>
           'Manages security, integrations, storage, audit visibility, devices, and Firebase rollout settings.',
+        UserRole.itSupport =>
+          'Handles support tickets, employee lookup, team context, and support notifications.',
+        UserRole.accountant =>
+          'Manages financial accounts, chart of accounts, ledger entries, payroll, expenses, and financial reports.',
         UserRole.projectManager =>
           'Owns project planning, milestones, assignment, progress, reports, and delivery risk.',
         UserRole.teamLead =>
@@ -122,6 +135,8 @@ extension UserRoleX on UserRole {
         UserRole.superAdmin => AppTheme.danger,
         UserRole.admin => AppTheme.violet,
         UserRole.itAdmin => Colors.teal,
+        UserRole.itSupport => Colors.orange,
+        UserRole.accountant => Colors.green,
         UserRole.projectManager => AppTheme.blue,
         UserRole.teamLead => Colors.indigo,
         UserRole.developer => AppTheme.success,
@@ -147,6 +162,8 @@ extension UserRoleX on UserRole {
         UserRole.designer,
         UserRole.devOps,
         UserRole.employee
+        ,
+        UserRole.accountant
       ].contains(this);
   bool get isReadOnly => this == UserRole.clientViewer;
 
@@ -300,6 +317,7 @@ extension MainSectionX on MainSection {
         MainSection.teams => 'Teams',
         MainSection.employees => 'Employees',
         MainSection.attendance => 'Attendance',
+        MainSection.financialAccounts => 'Financial Accounts',
         MainSection.tickets => 'Support Tickets',
         MainSection.aiCopilot => 'AI Copilot',
         MainSection.reports => 'Reports',
@@ -320,6 +338,7 @@ extension MainSectionX on MainSection {
         MainSection.teams => Icons.groups_rounded,
         MainSection.employees => Icons.badge_rounded,
         MainSection.attendance => Icons.fingerprint_rounded,
+        MainSection.financialAccounts => Icons.account_balance_wallet_rounded,
         MainSection.tickets => Icons.support_agent_rounded,
         MainSection.aiCopilot => Icons.auto_awesome_rounded,
         MainSection.reports => Icons.insert_chart_rounded,

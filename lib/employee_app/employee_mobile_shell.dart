@@ -22,6 +22,9 @@ import '../features/projects/presentation/projects_screen.dart';
 import '../features/tasks/presentation/tasks_screen.dart';
 import '../features/tasks/presentation/task_timeline_screen.dart';
 import '../features/tickets/presentation/tickets_screen.dart';
+import '../features/employees/presentation/employees_screen.dart';
+import '../features/accounts/presentation/financial_accounts_screen.dart';
+import '../features/resignation/presentation/resignation_screen.dart';
 import '../features/timeline/presentation/realtime_timeline_screen.dart';
 import '../core/widgets/brew_haven_chat_sheet.dart';
 import '../app/workspace_state.dart';
@@ -120,8 +123,11 @@ class EmployeeMobileShell extends ConsumerWidget {
         'reports',
         'tickets',
         'aiCopilot',
+        'financialAccounts',
+        'resignation',
         'calendar',
         'teamMembers',
+        'employees',
         'taskDetail',
         'projectDetail',
         'meetingDetail',
@@ -429,7 +435,7 @@ class EmployeeMobileShell extends ConsumerWidget {
       );
     }
 
-    final portalTabs = <String>[
+    final basePortalTabs = <String>[
       'home',
       'profile',
       'tasks',
@@ -440,8 +446,26 @@ class EmployeeMobileShell extends ConsumerWidget {
       'attendance',
       'tickets',
       'aiCopilot',
+      if (member.role == UserRole.admin ||
+          member.role == UserRole.accountant)
+        'financialAccounts',
+      if (member.role == UserRole.admin ||
+          member.role == UserRole.itAdmin ||
+          member.role == UserRole.hrManager)
+        'resignation',
       ...navTabs,
-    ]
+    ];
+    final rolePortalTabs = switch (member.role) {
+      UserRole.accountant => <String>[
+          'home',
+          'profile',
+          'financialAccounts',
+          'reports',
+          'employees',
+        ],
+      _ => basePortalTabs,
+    };
+    final portalTabs = rolePortalTabs
         .map(_canonicalEmployeeRoute)
         .where((tab) =>
             _isAllowedTab(tab) &&
@@ -1253,8 +1277,18 @@ class EmployeeMobileShell extends ConsumerWidget {
       'copilot' ||
       'aichat' =>
         'aiCopilot',
+      'financialaccounts' ||
+      'accounts' ||
+      'financialaccount' ||
+      'accountledger' =>
+        'financialAccounts',
+      'resignation' ||
+      'resign' ||
+      'resignationrequest' =>
+        'resignation',
       'calendar' || 'calendarview' || 'calendardeadlines' => 'calendar',
       'teammembers' || 'teamprojectmembers' || 'members' => 'teamMembers',
+      'employees' || 'employee' || 'employeedirectory' => 'employees',
       'taskdetail' || 'taskdetails' => 'taskDetail',
       'projectdetail' || 'projectdetails' => 'projectDetail',
       'meetingdetail' || 'meetingdetails' => 'meetingDetail',
@@ -1311,8 +1345,11 @@ class EmployeeMobileShell extends ConsumerWidget {
       'files' => 'Files',
       'tickets' => 'Support Tickets',
       'aiCopilot' => 'AI Copilot',
+      'financialAccounts' => 'Financial Accounts',
+      'resignation' => 'Resignation',
       'calendar' => 'Calendar',
       'teamMembers' => 'Team Members',
+      'employees' => 'Employees',
       'taskDetail' => 'Task Detail',
       'projectDetail' => 'Project Detail',
       'meetingDetail' => 'Meeting Detail',
@@ -1338,8 +1375,11 @@ class EmployeeMobileShell extends ConsumerWidget {
       'files' => Icons.folder_open_rounded,
       'tickets' => Icons.confirmation_number_outlined,
       'aiCopilot' => Icons.auto_awesome_rounded,
+      'financialAccounts' => Icons.account_balance_wallet_rounded,
+      'resignation' => Icons.exit_to_app_rounded,
       'calendar' => Icons.calendar_month_rounded,
       'teamMembers' => Icons.groups_rounded,
+      'employees' => Icons.badge_rounded,
       'taskDetail' => Icons.assignment_rounded,
       'projectDetail' => Icons.folder_special_rounded,
       'meetingDetail' => Icons.video_camera_front_rounded,
@@ -1709,6 +1749,8 @@ class EmployeeMobileShell extends ConsumerWidget {
       'taskTimeline' => const TaskTimelineScreen(),
       'files' => const TasksScreen(),
       'tickets' => const TicketsScreen(),
+      'financialAccounts' => const FinancialAccountsScreen(),
+      'resignation' => const ResignationScreen(),
       'aiCopilot' => Consumer(
           builder: (context, ref, _) => BrewHavenChatSheet(
             isEmbeddedPage: true,
@@ -1718,6 +1760,7 @@ class EmployeeMobileShell extends ConsumerWidget {
         ),
       'calendar' => const TasksScreen(),
       'teamMembers' => const ProjectsScreen(),
+      'employees' => const EmployeesScreen(),
       'taskDetail' => const TasksScreen(),
       'projectDetail' => const ProjectsScreen(),
       'meetingDetail' => const MeetingsScreen(),

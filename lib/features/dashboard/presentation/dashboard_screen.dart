@@ -25,6 +25,21 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(workspaceProvider);
+    if (state.currentMember.role == UserRole.hrManager) {
+      return _buildHrDashboard(context, ref, onNavigate);
+    }
+    if (state.currentMember.role == UserRole.projectManager) {
+      return _buildManagerDashboard(context, ref, onNavigate);
+    }
+    if (state.currentMember.role == UserRole.teamLead) {
+      return _buildTeamLeadDashboard(context, ref, onNavigate);
+    }
+    if (state.currentMember.role == UserRole.itAdmin) {
+      return _buildItAdminDashboard(context, ref, onNavigate);
+    }
+    if (state.currentMember.role == UserRole.itSupport) {
+      return _buildItSupportDashboard(context, ref, onNavigate);
+    }
     final showAdminOverview =
         kIsWeb || defaultTargetPlatform == TargetPlatform.windows;
     final showAdminShortcuts =
@@ -248,6 +263,779 @@ class DashboardScreen extends ConsumerWidget {
                     Expanded(child: stages)
                   ]);
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHrDashboard(
+    BuildContext context,
+    WidgetRef ref,
+    ValueChanged<MainSection>? onNavigate,
+  ) {
+      final state = ref.watch(workspaceProvider);
+      final employeeMembers = state.members
+          .where((member) =>
+              member.status.toLowerCase() == 'active' &&
+              ![
+                UserRole.superAdmin,
+                UserRole.admin,
+                UserRole.itAdmin,
+                UserRole.hrManager,
+              ].contains(member.role))
+          .toList();
+      final pendingAppraisals = employeeMembers
+          .where((member) => member.appraisalStatus == 'notReviewed')
+          .length;
+      final reviewedAppraisals = employeeMembers
+          .where((member) => member.appraisalStatus != 'notReviewed')
+          .length;
+      final departments = employeeMembers
+          .map((member) => member.effectiveDepartment)
+          .where((department) => department.trim().isNotEmpty)
+          .toSet();
+      final onlineEmployees =
+          employeeMembers.where((member) => member.isOnline).length;
+
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'People Operations Dashboard',
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Employee, appraisal, attendance, team, and reporting tools.',
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 20),
+            ResponsiveGrid(
+              minTileWidth: 220,
+              children: [
+                StatCard(
+                  title: 'Active Employees',
+                  value: '${employeeMembers.length}',
+                  subtitle: 'Active people operations records',
+                  icon: Icons.badge_rounded,
+                  color: AppTheme.blue,
+                ),
+                StatCard(
+                  title: 'Online Now',
+                  value: '$onlineEmployees',
+                  subtitle: 'Employees currently online',
+                  icon: Icons.wifi_tethering_rounded,
+                  color: AppTheme.success,
+                ),
+                StatCard(
+                  title: 'Pending Appraisals',
+                  value: '$pendingAppraisals',
+                  subtitle: 'Employees not yet reviewed',
+                  icon: Icons.pending_actions_rounded,
+                  color: AppTheme.warning,
+                ),
+                StatCard(
+                  title: 'Reviewed Appraisals',
+                  value: '$reviewedAppraisals',
+                  subtitle: 'Completed appraisal records',
+                  icon: Icons.workspace_premium_rounded,
+                  color: AppTheme.violet,
+                ),
+                StatCard(
+                  title: 'Departments',
+                  value: '${departments.length}',
+                  subtitle: 'People operations departments',
+                  icon: Icons.apartment_rounded,
+                  color: AppTheme.cyan,
+                ),
+                StatCard(
+                  title: 'Teams',
+                  value: '${state.teams.length}',
+                  subtitle: 'Teams available to HR',
+                  icon: Icons.groups_rounded,
+                  color: AppTheme.success,
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'HR Workspaces',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            ResponsiveGrid(
+              minTileWidth: 240,
+              children: [
+                _AdminShortcutCard(
+                  title: 'Employees',
+                  value: '${employeeMembers.length}',
+                  subtitle: 'People directory, roles, departments, and status.',
+                  icon: Icons.badge_rounded,
+                  color: AppTheme.blue,
+                  onTap: () => onNavigate?.call(MainSection.employees),
+                ),
+                _AdminShortcutCard(
+                  title: 'Appraisals',
+                  value: '$pendingAppraisals pending',
+                  subtitle: 'Performance reviews and career actions.',
+                  icon: Icons.workspace_premium_rounded,
+                  color: AppTheme.violet,
+                  onTap: () => onNavigate?.call(MainSection.appraisals),
+                ),
+                _AdminShortcutCard(
+                  title: 'Attendance',
+                  value: '$onlineEmployees online',
+                  subtitle: 'Attendance records and fingerprint enrollment.',
+                  icon: Icons.fingerprint_rounded,
+                  color: AppTheme.success,
+                  onTap: () => onNavigate?.call(MainSection.attendance),
+                ),
+                _AdminShortcutCard(
+                  title: 'Teams',
+                  value: '${state.teams.length}',
+                  subtitle: 'Team structure and people assignments.',
+                  icon: Icons.groups_rounded,
+                  color: AppTheme.cyan,
+                  onTap: () => onNavigate?.call(MainSection.teams),
+                ),
+                _AdminShortcutCard(
+                  title: 'Reports',
+                  value: 'People reports',
+                  subtitle: 'Employee, appraisal, and workforce reporting.',
+                  icon: Icons.insert_chart_rounded,
+                  color: AppTheme.warning,
+                  onTap: () => onNavigate?.call(MainSection.reports),
+                ),
+                _AdminShortcutCard(
+                  title: 'Notifications',
+                  value: '${state.myNotifications.length}',
+                  subtitle: 'Private HR inbox and work alerts.',
+                  icon: Icons.notifications_rounded,
+                  color: AppTheme.danger,
+                  onTap: () => onNavigate?.call(MainSection.notifications),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+  }
+
+  Widget _buildManagerDashboard(
+    BuildContext context,
+    WidgetRef ref,
+    ValueChanged<MainSection>? onNavigate,
+  ) {
+    final state = ref.watch(workspaceProvider);
+    final activeProjects = state.visibleProjects
+        .where((project) => !project.isArchived)
+        .toList();
+    final openTasks = state.visibleTasks
+        .where((task) => task.status != TaskStatus.completed)
+        .toList();
+    final overdueTasks =
+        openTasks.where((task) => task.isOverdue).toList();
+    final reviewQueue = openTasks
+        .where((task) =>
+            task.status == TaskStatus.review ||
+            task.status == TaskStatus.testing)
+        .toList();
+    final employeeCount = state.activePortalMembers
+        .where((member) =>
+            member.role != UserRole.superAdmin &&
+            member.role != UserRole.admin &&
+            member.role != UserRole.projectManager)
+        .length;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Delivery Management Dashboard',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Projects, tasks, teams, delivery timeline, reports, and workforce execution.',
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 20),
+          ResponsiveGrid(
+            minTileWidth: 220,
+            children: [
+              StatCard(
+                title: 'Active Projects',
+                value: '${activeProjects.length}',
+                subtitle: 'Visible delivery projects',
+                icon: Icons.folder_copy_rounded,
+                color: AppTheme.blue,
+              ),
+              StatCard(
+                title: 'Open Tasks',
+                value: '${openTasks.length}',
+                subtitle: 'Backlog to testing',
+                icon: Icons.task_alt_rounded,
+                color: AppTheme.violet,
+              ),
+              StatCard(
+                title: 'Overdue Tasks',
+                value: '${overdueTasks.length}',
+                subtitle: 'Tasks past due date',
+                icon: Icons.warning_amber_rounded,
+                color: AppTheme.danger,
+              ),
+              StatCard(
+                title: 'Review Queue',
+                value: '${reviewQueue.length}',
+                subtitle: 'Review and testing work',
+                icon: Icons.rate_review_rounded,
+                color: AppTheme.warning,
+              ),
+              StatCard(
+                title: 'Teams',
+                value: '${state.teams.length}',
+                subtitle: 'Delivery teams',
+                icon: Icons.groups_rounded,
+                color: AppTheme.cyan,
+              ),
+              StatCard(
+                title: 'People',
+                value: '$employeeCount',
+                subtitle: 'Active workforce members',
+                icon: Icons.badge_rounded,
+                color: AppTheme.success,
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Manager Workspaces',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+          ),
+          const SizedBox(height: 12),
+          ResponsiveGrid(
+            minTileWidth: 240,
+            children: [
+              _AdminShortcutCard(
+                title: 'Projects',
+                value: '${activeProjects.length}',
+                subtitle: 'Plan, edit, and monitor delivery projects.',
+                icon: Icons.folder_copy_rounded,
+                color: AppTheme.blue,
+                onTap: () => onNavigate?.call(MainSection.projects),
+              ),
+              _AdminShortcutCard(
+                title: 'Tasks',
+                value: '${openTasks.length} open',
+                subtitle: 'Create, assign, update, and track tasks.',
+                icon: Icons.task_alt_rounded,
+                color: AppTheme.violet,
+                onTap: () => onNavigate?.call(MainSection.tasks),
+              ),
+              _AdminShortcutCard(
+                title: 'Kanban',
+                value: '${reviewQueue.length} review',
+                subtitle: 'Move work through delivery stages.',
+                icon: Icons.view_kanban_rounded,
+                color: AppTheme.warning,
+                onTap: () => onNavigate?.call(MainSection.kanban),
+              ),
+              _AdminShortcutCard(
+                title: 'Timeline',
+                value: '${overdueTasks.length} overdue',
+                subtitle: 'Delivery timeline and dependency view.',
+                icon: Icons.timeline_rounded,
+                color: AppTheme.danger,
+                onTap: () => onNavigate?.call(MainSection.timeline),
+              ),
+              _AdminShortcutCard(
+                title: 'Teams',
+                value: '${state.teams.length}',
+                subtitle: 'Team leads, members, and workload.',
+                icon: Icons.groups_rounded,
+                color: AppTheme.cyan,
+                onTap: () => onNavigate?.call(MainSection.teams),
+              ),
+              _AdminShortcutCard(
+                title: 'Employees',
+                value: '$employeeCount',
+                subtitle: 'Workforce directory and role visibility.',
+                icon: Icons.badge_rounded,
+                color: AppTheme.success,
+                onTap: () => onNavigate?.call(MainSection.employees),
+              ),
+              _AdminShortcutCard(
+                title: 'Meetings',
+                value: 'Schedule',
+                subtitle: 'Create and manage delivery meetings.',
+                icon: Icons.video_call_rounded,
+                color: AppTheme.blue,
+                onTap: () => onNavigate?.call(MainSection.meetings),
+              ),
+              _AdminShortcutCard(
+                title: 'Reports',
+                value: 'Delivery reports',
+                subtitle: 'Project, task, and workforce reporting.',
+                icon: Icons.insert_chart_rounded,
+                color: AppTheme.warning,
+                onTap: () => onNavigate?.call(MainSection.reports),
+              ),
+              _AdminShortcutCard(
+                title: 'Appraisals',
+                value: 'Performance',
+                subtitle: 'Review employee delivery performance.',
+                icon: Icons.workspace_premium_rounded,
+                color: AppTheme.violet,
+                onTap: () => onNavigate?.call(MainSection.appraisals),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTeamLeadDashboard(
+    BuildContext context,
+    WidgetRef ref,
+    ValueChanged<MainSection>? onNavigate,
+  ) {
+    final state = ref.watch(workspaceProvider);
+    final current = state.currentMember;
+    final teamIds = <String>{
+      ...current.teamIds,
+      ...state.teams
+          .where((team) =>
+              team.leadId == current.uid ||
+              team.memberIds.contains(current.uid))
+          .map((team) => team.teamId),
+    };
+    final teamTasks = state.visibleTasks
+        .where((task) => teamIds.contains(task.teamId))
+        .toList();
+    final openTasks =
+        teamTasks.where((task) => task.status != TaskStatus.completed).toList();
+    final overdueTasks =
+        openTasks.where((task) => task.isOverdue).toList();
+    final reviewQueue = openTasks
+        .where((task) =>
+            task.status == TaskStatus.review ||
+            task.status == TaskStatus.testing)
+        .toList();
+    final teamMembers = state.activePortalMembers
+        .where((member) =>
+            member.teamIds.any(teamIds.contains) ||
+            state.teams.any((team) =>
+                teamIds.contains(team.teamId) &&
+                team.memberIds.contains(member.uid)))
+        .length;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Team Lead Dashboard',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Team execution, tasks, reviews, timeline, and workforce delivery.',
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 20),
+          ResponsiveGrid(
+            minTileWidth: 220,
+            children: [
+              StatCard(
+                title: 'My Teams',
+                value: '${teamIds.length}',
+                subtitle: 'Teams assigned to you',
+                icon: Icons.groups_rounded,
+                color: AppTheme.cyan,
+              ),
+              StatCard(
+                title: 'Open Tasks',
+                value: '${openTasks.length}',
+                subtitle: 'Current team work',
+                icon: Icons.task_alt_rounded,
+                color: AppTheme.violet,
+              ),
+              StatCard(
+                title: 'Overdue',
+                value: '${overdueTasks.length}',
+                subtitle: 'Team tasks past due',
+                icon: Icons.warning_amber_rounded,
+                color: AppTheme.danger,
+              ),
+              StatCard(
+                title: 'Review Queue',
+                value: '${reviewQueue.length}',
+                subtitle: 'Review and testing',
+                icon: Icons.rate_review_rounded,
+                color: AppTheme.warning,
+              ),
+              StatCard(
+                title: 'Team People',
+                value: '$teamMembers',
+                subtitle: 'Active team members',
+                icon: Icons.badge_rounded,
+                color: AppTheme.success,
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Team Lead Workspaces',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+          ),
+          const SizedBox(height: 12),
+          ResponsiveGrid(
+            minTileWidth: 240,
+            children: [
+              _AdminShortcutCard(
+                title: 'Tasks',
+                value: '${openTasks.length} open',
+                subtitle: 'Assign, update, and track team tasks.',
+                icon: Icons.task_alt_rounded,
+                color: AppTheme.violet,
+                onTap: () => onNavigate?.call(MainSection.tasks),
+              ),
+              _AdminShortcutCard(
+                title: 'Kanban',
+                value: '${reviewQueue.length} review',
+                subtitle: 'Move team work through stages.',
+                icon: Icons.view_kanban_rounded,
+                color: AppTheme.warning,
+                onTap: () => onNavigate?.call(MainSection.kanban),
+              ),
+              _AdminShortcutCard(
+                title: 'Timeline',
+                value: '${overdueTasks.length} overdue',
+                subtitle: 'Team timeline and dependencies.',
+                icon: Icons.timeline_rounded,
+                color: AppTheme.danger,
+                onTap: () => onNavigate?.call(MainSection.timeline),
+              ),
+              _AdminShortcutCard(
+                title: 'Teams',
+                value: '${teamIds.length}',
+                subtitle: 'Team leads and members.',
+                icon: Icons.groups_rounded,
+                color: AppTheme.cyan,
+                onTap: () => onNavigate?.call(MainSection.teams),
+              ),
+              _AdminShortcutCard(
+                title: 'Employees',
+                value: '$teamMembers',
+                subtitle: 'Team workforce directory.',
+                icon: Icons.badge_rounded,
+                color: AppTheme.success,
+                onTap: () => onNavigate?.call(MainSection.employees),
+              ),
+              _AdminShortcutCard(
+                title: 'Meetings',
+                value: 'Schedule',
+                subtitle: 'Team planning and delivery meetings.',
+                icon: Icons.video_call_rounded,
+                color: AppTheme.blue,
+                onTap: () => onNavigate?.call(MainSection.meetings),
+              ),
+              _AdminShortcutCard(
+                title: 'Appraisals',
+                value: 'Performance',
+                subtitle: 'Team performance and career actions.',
+                icon: Icons.workspace_premium_rounded,
+                color: AppTheme.violet,
+                onTap: () => onNavigate?.call(MainSection.appraisals),
+              ),
+              _AdminShortcutCard(
+                title: 'Reports',
+                value: 'Team reports',
+                subtitle: 'Team delivery and workload reporting.',
+                icon: Icons.insert_chart_rounded,
+                color: AppTheme.warning,
+                onTap: () => onNavigate?.call(MainSection.reports),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildItAdminDashboard(
+    BuildContext context,
+    WidgetRef ref,
+    ValueChanged<MainSection>? onNavigate,
+  ) {
+    final state = ref.watch(workspaceProvider);
+    final activeEmployees = state.activePortalMembers
+        .where((member) =>
+            member.role != UserRole.superAdmin &&
+            member.role != UserRole.admin &&
+            member.role != UserRole.itAdmin &&
+            member.role != UserRole.itSupport)
+        .length;
+    final onlineEmployees =
+        state.onlineMembers.where((member) => member.role != UserRole.itAdmin).length;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'IT Administration Dashboard',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Security, integrations, attendance, support tickets, reports, and settings.',
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 20),
+          ResponsiveGrid(
+            minTileWidth: 220,
+            children: [
+              StatCard(
+                title: 'Employees',
+                value: '$activeEmployees',
+                subtitle: 'Active workforce records',
+                icon: Icons.badge_rounded,
+                color: AppTheme.blue,
+              ),
+              StatCard(
+                title: 'Online Now',
+                value: '$onlineEmployees',
+                subtitle: 'People currently online',
+                icon: Icons.wifi_tethering_rounded,
+                color: AppTheme.success,
+              ),
+              StatCard(
+                title: 'Teams',
+                value: '${state.teams.length}',
+                subtitle: 'Company teams',
+                icon: Icons.groups_rounded,
+                color: AppTheme.cyan,
+              ),
+              _SupportTicketStatCard(state: state),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'IT Admin Workspaces',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+          ),
+          const SizedBox(height: 12),
+          ResponsiveGrid(
+            minTileWidth: 240,
+            children: [
+              _AdminShortcutCard(
+                title: 'Employees',
+                value: '$activeEmployees',
+                subtitle: 'Employee directory and role visibility.',
+                icon: Icons.badge_rounded,
+                color: AppTheme.blue,
+                onTap: () => onNavigate?.call(MainSection.employees),
+              ),
+              _AdminShortcutCard(
+                title: 'Attendance',
+                value: '$onlineEmployees online',
+                subtitle: 'Attendance and fingerprint control.',
+                icon: Icons.fingerprint_rounded,
+                color: AppTheme.success,
+                onTap: () => onNavigate?.call(MainSection.attendance),
+              ),
+              _AdminShortcutCard(
+                title: 'Teams',
+                value: '${state.teams.length}',
+                subtitle: 'Team structure and people assignments.',
+                icon: Icons.groups_rounded,
+                color: AppTheme.cyan,
+                onTap: () => onNavigate?.call(MainSection.teams),
+              ),
+              _AdminShortcutCard(
+                title: 'Support Tickets',
+                value: 'Queue',
+                subtitle: 'Internal support and IT requests.',
+                icon: Icons.support_agent_rounded,
+                color: AppTheme.warning,
+                onTap: () => onNavigate?.call(MainSection.tickets),
+              ),
+              _AdminShortcutCard(
+                title: 'Reports',
+                value: 'IT reports',
+                subtitle: 'Company and workforce reporting.',
+                icon: Icons.insert_chart_rounded,
+                color: AppTheme.violet,
+                onTap: () => onNavigate?.call(MainSection.reports),
+              ),
+              _AdminShortcutCard(
+                title: 'Settings',
+                value: 'Controls',
+                subtitle: 'Security, portal posts, integrations, and settings.',
+                icon: Icons.settings_rounded,
+                color: AppTheme.danger,
+                onTap: () => onNavigate?.call(MainSection.settings),
+              ),
+              _AdminShortcutCard(
+                title: 'Notifications',
+                value: '${state.myNotifications.length}',
+                subtitle: 'Private IT inbox and alerts.',
+                icon: Icons.notifications_rounded,
+                color: AppTheme.blue,
+                onTap: () => onNavigate?.call(MainSection.notifications),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildItSupportDashboard(
+    BuildContext context,
+    WidgetRef ref,
+    ValueChanged<MainSection>? onNavigate,
+  ) {
+    final state = ref.watch(workspaceProvider);
+    final employeeCount = state.activePortalMembers
+        .where((member) =>
+            member.role != UserRole.superAdmin &&
+            member.role != UserRole.admin &&
+            member.role != UserRole.itAdmin &&
+            member.role != UserRole.itSupport)
+        .length;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'IT Support Dashboard',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Support tickets, employee lookup, team context, and notifications.',
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 20),
+          ResponsiveGrid(
+            minTileWidth: 220,
+            children: [
+              _SupportTicketStatCard(state: state),
+              StatCard(
+                title: 'Employees',
+                value: '$employeeCount',
+                subtitle: 'Employee lookup records',
+                icon: Icons.badge_rounded,
+                color: AppTheme.blue,
+              ),
+              StatCard(
+                title: 'Teams',
+                value: '${state.teams.length}',
+                subtitle: 'Team context',
+                icon: Icons.groups_rounded,
+                color: AppTheme.cyan,
+              ),
+              StatCard(
+                title: 'Notifications',
+                value: '${state.myNotifications.length}',
+                subtitle: 'Private support inbox',
+                icon: Icons.notifications_rounded,
+                color: AppTheme.warning,
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'IT Support Workspaces',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+          ),
+          const SizedBox(height: 12),
+          ResponsiveGrid(
+            minTileWidth: 240,
+            children: [
+              _AdminShortcutCard(
+                title: 'Support Tickets',
+                value: 'Queue',
+                subtitle: 'Resolve internal support requests.',
+                icon: Icons.support_agent_rounded,
+                color: AppTheme.warning,
+                onTap: () => onNavigate?.call(MainSection.tickets),
+              ),
+              _AdminShortcutCard(
+                title: 'Employees',
+                value: '$employeeCount',
+                subtitle: 'Employee lookup and support context.',
+                icon: Icons.badge_rounded,
+                color: AppTheme.blue,
+                onTap: () => onNavigate?.call(MainSection.employees),
+              ),
+              _AdminShortcutCard(
+                title: 'Teams',
+                value: '${state.teams.length}',
+                subtitle: 'Team and member context.',
+                icon: Icons.groups_rounded,
+                color: AppTheme.cyan,
+                onTap: () => onNavigate?.call(MainSection.teams),
+              ),
+              _AdminShortcutCard(
+                title: 'Notifications',
+                value: '${state.myNotifications.length}',
+                subtitle: 'Private support inbox.',
+                icon: Icons.notifications_rounded,
+                color: AppTheme.danger,
+                onTap: () => onNavigate?.call(MainSection.notifications),
+              ),
+              _AdminShortcutCard(
+                title: 'AI Copilot',
+                value: 'Support',
+                subtitle: 'Workspace assistance and support actions.',
+                icon: Icons.auto_awesome_rounded,
+                color: AppTheme.violet,
+                onTap: () => onNavigate?.call(MainSection.aiCopilot),
+              ),
+            ],
           ),
         ],
       ),

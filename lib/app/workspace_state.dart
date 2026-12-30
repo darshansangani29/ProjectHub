@@ -135,6 +135,7 @@ class WorkspaceState {
           UserRole.hrManager,
           UserRole.projectManager,
           UserRole.teamLead,
+          UserRole.itSupport,
         ].contains(member.role)) {
       return activeProjects;
     }
@@ -163,7 +164,8 @@ class WorkspaceState {
       return tasks;
     }
     if (member.role == UserRole.clientViewer ||
-        member.role == UserRole.hrManager) {
+        member.role == UserRole.hrManager ||
+        member.role == UserRole.itSupport) {
       return const <ProjectTask>[];
     }
     return tasks
@@ -514,6 +516,8 @@ class WorkspaceState {
           'superAdmin',
           'admin',
           'itAdmin',
+          'itSupport',
+          'accountant',
           'projectManager',
           'teamLead',
           'developer',
@@ -1467,6 +1471,10 @@ class WorkspaceController extends StateNotifier<WorkspaceState> {
     _cancelFirebaseSubscriptions();
     final canSeeAllTasks =
         PermissionService.canViewFullProjectProgress(state.currentMember);
+    final canSeeAllPeople =
+        canSeeAllTasks ||
+        PermissionService.canManagePeople(state.currentMember) ||
+        state.currentMember.role == UserRole.accountant;
     final canLoadHeavyWorkspaceStreams =
         state.currentMember.role.isDeliveryManager ||
             state.currentMember.role == UserRole.hrManager;
@@ -1479,7 +1487,7 @@ class WorkspaceController extends StateNotifier<WorkspaceState> {
         .watchMembers(
       companyId,
       currentUid: state.user.uid,
-      canViewFullProgress: canSeeAllTasks,
+      canViewFullProgress: canSeeAllPeople,
       projectIds: scopedProjectIds,
       teamIds: scopedTeamIds,
     )
@@ -1512,7 +1520,7 @@ class WorkspaceController extends StateNotifier<WorkspaceState> {
         .watchProjects(
       companyId,
       currentUid: state.user.uid,
-      canViewFullProgress: canSeeAllTasks,
+      canViewFullProgress: canSeeAllPeople,
       projectIds: scopedProjectIds,
       teamIds: scopedTeamIds,
     )
@@ -1530,7 +1538,7 @@ class WorkspaceController extends StateNotifier<WorkspaceState> {
         .watchTeams(
       companyId,
       currentUid: state.user.uid,
-      canViewFullProgress: canSeeAllTasks,
+      canViewFullProgress: canSeeAllPeople,
       projectIds: scopedProjectIds,
       teamIds: scopedTeamIds,
     )
