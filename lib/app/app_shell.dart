@@ -33,12 +33,14 @@ import 'package:project_management_dashboard/features/billing/presentation/billi
 import 'package:project_management_dashboard/features/billing/presentation/plan_selection_screen.dart';
 import 'package:project_management_dashboard/features/campaigns/presentation/campaigns_screen.dart';
 import 'package:project_management_dashboard/features/accounts/presentation/financial_accounts_screen.dart';
+import 'package:project_management_dashboard/features/resignation/presentation/resignation_screen.dart';
 
 const _hrPortalSections = <MainSection>[
   MainSection.dashboard,
   MainSection.employees,
   MainSection.appraisals,
   MainSection.attendance,
+  MainSection.resignation,
   MainSection.teams,
   MainSection.reports,
   MainSection.notifications,
@@ -82,6 +84,7 @@ const _itAdminPortalSections = <MainSection>[
   MainSection.dashboard,
   MainSection.employees,
   MainSection.attendance,
+  MainSection.resignation,
   MainSection.teams,
   MainSection.tickets,
   MainSection.aiCopilot,
@@ -167,6 +170,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           MainSection.teams,
           MainSection.employees,
           MainSection.attendance,
+          MainSection.resignation,
           MainSection.financialAccounts,
           MainSection.tickets,
           MainSection.aiCopilot,
@@ -253,6 +257,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           MainSection.employees,
           MainSection.attendance,
           MainSection.financialAccounts,
+          MainSection.resignation,
           MainSection.tickets,
           MainSection.aiCopilot,
           MainSection.reports,
@@ -532,6 +537,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       MainSection.employees => const EmployeesScreen(),
       MainSection.attendance => const AttendanceScreen(),
       MainSection.financialAccounts => const FinancialAccountsScreen(),
+      MainSection.resignation => const ResignationScreen(),
       MainSection.tickets => const TicketsScreen(),
       MainSection.aiCopilot => BrewHavenChatSheet(
           isEmbeddedPage: true,
@@ -1141,6 +1147,7 @@ class _NavList extends ConsumerWidget {
           MainSection.employees,
           MainSection.attendance,
           MainSection.financialAccounts,
+          MainSection.resignation,
           MainSection.tickets,
           MainSection.aiCopilot,
           MainSection.reports,

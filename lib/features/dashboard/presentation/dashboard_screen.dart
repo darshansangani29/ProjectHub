@@ -119,6 +119,27 @@ class DashboardScreen extends ConsumerWidget {
                   color: AppTheme.violet,
                   onTap: () => onNavigate?.call(MainSection.projects),
                 ),
+                if (state.currentMember.role == UserRole.admin)
+                  _AdminShortcutCard(
+                    title: 'Financial Accounts',
+                    value: 'Ledger',
+                    subtitle:
+                        'Chart of accounts, balances, payroll, expenses, and ledger.',
+                    icon: Icons.account_balance_wallet_rounded,
+                    color: AppTheme.success,
+                    onTap: () =>
+                        onNavigate?.call(MainSection.financialAccounts),
+                  ),
+                if (state.currentMember.role == UserRole.admin ||
+                    state.currentMember.role == UserRole.itAdmin)
+                  _AdminShortcutCard(
+                    title: 'Resignation',
+                    value: 'Requests',
+                    subtitle: 'Review employee resignation requests.',
+                    icon: Icons.exit_to_app_rounded,
+                    color: AppTheme.danger,
+                    onTap: () => onNavigate?.call(MainSection.resignation),
+                  ),
               ],
               StatCard(
                 title: 'Total Tasks',

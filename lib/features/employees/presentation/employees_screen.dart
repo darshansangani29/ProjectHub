@@ -179,7 +179,18 @@ class EmployeesScreen extends ConsumerWidget {
     final capacity = TextEditingController(text: '40');
     final taskForceName = TextEditingController();
     final state = ref.read(workspaceProvider);
-    var activeRoles = state.activePortalRoles.where((role) => !role.isCorePortalPost || role == UserRole.admin).toList();
+    var activeRoles = state.activePortalRoles
+        .where((role) =>
+            !role.isCorePortalPost ||
+            role == UserRole.admin ||
+            role == UserRole.accountant)
+        .toList();
+    if (!activeRoles.contains(UserRole.accountant)) {
+      activeRoles = <UserRole>[
+        ...activeRoles,
+        UserRole.accountant,
+      ];
+    }
     if (activeRoles.isEmpty) activeRoles = <UserRole>[UserRole.employee];
     UserRole role = activeRoles.contains(UserRole.developer) ? UserRole.developer : activeRoles.first;
     bool createTaskForce = false;

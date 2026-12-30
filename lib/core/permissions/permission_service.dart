@@ -246,6 +246,9 @@ class PermissionService {
       MainSection.attendance => member.role != UserRole.clientViewer,
       MainSection.financialAccounts =>
         canManageFinancialAccounts(member),
+      MainSection.resignation =>
+        [UserRole.admin, UserRole.itAdmin, UserRole.hrManager]
+            .contains(member.role),
       // Everyone except Client Viewer can open Tickets and raise/track their own IT request.
       // Tester, Team Lead, Admin and IT/DevOps roles can also raise broader internal ticket types.
       // The shared queue is visible to Team Lead, Project Manager, QA/Tester, IT/DevOps and admin roles.
