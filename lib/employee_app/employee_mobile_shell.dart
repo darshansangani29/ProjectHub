@@ -23,7 +23,8 @@ import '../features/tasks/presentation/tasks_screen.dart';
 import '../features/tasks/presentation/task_timeline_screen.dart';
 import '../features/tickets/presentation/tickets_screen.dart';
 import '../features/employees/presentation/employees_screen.dart';
-import '../features/accounts/presentation/financial_accounts_screen.dart';
+import '../features/accounts/presentation/finance_dashboard_screen.dart';
+import '../features/leave_management/presentation/leave_management_screen.dart';
 import '../features/resignation/presentation/resignation_screen.dart';
 import '../features/timeline/presentation/realtime_timeline_screen.dart';
 import '../core/widgets/brew_haven_chat_sheet.dart';
@@ -81,6 +82,10 @@ class EmployeeMobileShell extends ConsumerWidget {
             tab != 'attendance' || member.role != UserRole.clientViewer)
         .toSet()
         .toList();
+    if (member.role != UserRole.clientViewer &&
+        !safeTabs.contains('leaveManagement')) {
+      safeTabs.add('leaveManagement');
+    }
     // Web employee surface gets the realtime Timeline as a real page without
     // changing the Android/iOS bottom-tab contract.
     if ((WorkspacePlatform.isWeb || WorkspacePlatform.isDesktopApp) &&
@@ -124,6 +129,7 @@ class EmployeeMobileShell extends ConsumerWidget {
         'tickets',
         'aiCopilot',
         'financialAccounts',
+        'leaveManagement',
         'resignation',
         'calendar',
         'teamMembers',
@@ -444,13 +450,13 @@ class EmployeeMobileShell extends ConsumerWidget {
       'taskTimeline',
       'reports',
       'attendance',
+      'leaveManagement',
       'tickets',
       'aiCopilot',
-      if (member.role == UserRole.admin ||
-          member.role == UserRole.accountant)
+      if (member.role != UserRole.clientViewer) 'leaveManagement',
+      if (member.role == UserRole.admin || member.role == UserRole.accountant)
         'financialAccounts',
-      if (member.role != UserRole.clientViewer)
-        'resignation',
+      if (member.role != UserRole.clientViewer) 'resignation',
       ...navTabs,
     ];
     final rolePortalTabs = switch (member.role) {
@@ -458,8 +464,10 @@ class EmployeeMobileShell extends ConsumerWidget {
           'home',
           'profile',
           'financialAccounts',
+          'leaveManagement',
           'reports',
           'employees',
+          'resignation',
         ],
       _ => basePortalTabs,
     };
@@ -1251,6 +1259,11 @@ class EmployeeMobileShell extends ConsumerWidget {
       'deliveryappuikittimeline' =>
         'taskTimeline',
       'attendance' || 'employeeattendance' || 'myattendance' => 'attendance',
+      'leave' ||
+      'leaves' ||
+      'leavemanagement' ||
+      'timeoff' =>
+        'leaveManagement',
       'project' || 'projects' || 'projectlist' => 'projects',
       'board' || 'kanban' || 'kanbanboard' => 'board',
       'meeting' || 'meetings' || 'meetinglist' => 'meetings',
@@ -1280,10 +1293,7 @@ class EmployeeMobileShell extends ConsumerWidget {
       'financialaccount' ||
       'accountledger' =>
         'financialAccounts',
-      'resignation' ||
-      'resign' ||
-      'resignationrequest' =>
-        'resignation',
+      'resignation' || 'resign' || 'resignationrequest' => 'resignation',
       'calendar' || 'calendarview' || 'calendardeadlines' => 'calendar',
       'teammembers' || 'teamprojectmembers' || 'members' => 'teamMembers',
       'employees' || 'employee' || 'employeedirectory' => 'employees',
@@ -1317,6 +1327,7 @@ class EmployeeMobileShell extends ConsumerWidget {
       'files',
       'tickets',
       'aiCopilot',
+      'resignation',
       'calendar',
       'teamMembers',
       'taskDetail',
@@ -1340,6 +1351,7 @@ class EmployeeMobileShell extends ConsumerWidget {
       'timeline' => 'Timeline',
       'taskTimeline' => 'Task Timeline',
       'attendance' => 'Attendance',
+      'leaveManagement' => 'Leave Management',
       'files' => 'Files',
       'tickets' => 'Support Tickets',
       'aiCopilot' => 'AI Copilot',
@@ -1370,6 +1382,7 @@ class EmployeeMobileShell extends ConsumerWidget {
       'timeline' => Icons.schedule_rounded,
       'taskTimeline' => Icons.view_timeline_rounded,
       'attendance' => Icons.fingerprint_rounded,
+      'leaveManagement' => Icons.event_available_rounded,
       'files' => Icons.folder_open_rounded,
       'tickets' => Icons.confirmation_number_outlined,
       'aiCopilot' => Icons.auto_awesome_rounded,
@@ -1747,7 +1760,8 @@ class EmployeeMobileShell extends ConsumerWidget {
       'taskTimeline' => const TaskTimelineScreen(),
       'files' => const TasksScreen(),
       'tickets' => const TicketsScreen(),
-      'financialAccounts' => const FinancialAccountsScreen(),
+      'financialAccounts' => const FinanceDashboardScreen(),
+      'leaveManagement' => const LeaveManagementScreen(),
       'resignation' => const ResignationScreen(),
       'aiCopilot' => Consumer(
           builder: (context, ref, _) => BrewHavenChatSheet(
@@ -3784,6 +3798,7 @@ class _EmployeeAppSideDrawer extends StatelessWidget {
       'projects',
       'timeline',
       if (member.role != UserRole.clientViewer) 'attendance',
+      if (member.role != UserRole.clientViewer) 'leaveManagement',
       if (member.role != UserRole.clientViewer) 'reports',
       'tickets',
       'aiCopilot',

@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_theme.dart';
@@ -12,6 +14,8 @@ import '../../../core/widgets/progress_chip.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../data/models/file_attachment.dart';
+import '../../../data/models/project.dart';
+import '../../accounts/presentation/finance_document_creation_dialog.dart';
 
 class ProjectDetailsScreen extends ConsumerWidget {
   const ProjectDetailsScreen({super.key, required this.projectId});
@@ -24,6 +28,8 @@ class ProjectDetailsScreen extends ConsumerWidget {
     final project = state.projects.firstWhere((p) => p.projectId == projectId);
     final currentMember = state.currentMember;
     final canEditProject = PermissionService.canEditProject(currentMember);
+    final canManageFinance =
+        PermissionService.canManageFinancialAccounts(currentMember);
     final canMoveTasks = PermissionService.canMoveKanban(currentMember);
     final canViewAudit = PermissionService.canViewAuditLogs(currentMember);
     final tasks = state.visibleTasks
@@ -153,6 +159,15 @@ class ProjectDetailsScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (canManageFinance) ...[
+              const SizedBox(height: 18),
+              _ProjectFinanceDocuments(
+                project: project,
+                projects: state.projects,
+                companyId: state.company.companyId,
+                memberUid: currentMember.uid,
+              ),
+            ],
             const SizedBox(height: 18),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -355,6 +370,123 @@ class ProjectDetailsScreen extends ConsumerWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProjectFinanceDocuments extends StatelessWidget {
+  const _ProjectFinanceDocuments({
+    required this.project,
+    required this.projects,
+    required this.companyId,
+    required this.memberUid,
+  });
+
+  static final _currency = NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹',
+    decimalDigits: 2,
+  );
+  static final _dateFormat = DateFormat('dd MMM yyyy');
+
+  final Project project;
+  final List<Project> projects;
+  final String companyId;
+  final String memberUid;
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = FirebaseFirestore.instance
+        .collection('companies/$companyId/financialDocuments')
+        .where('projectId', isEqualTo: project.projectId)
+        .snapshots();
+
+    return SectionCard(
+      title: 'Finance documents',
+      subtitle: 'Invoices, purchase orders, and bills linked to this project.',
+      trailing: PopupMenuButton<String>(
+        icon: const Icon(Icons.add_circle_outline_rounded),
+        tooltip: 'Create a project finance document',
+        onSelected: (kind) => showFinanceDocumentCreationDialog(
+          context,
+          companyId: companyId,
+          memberUid: memberUid,
+          kind: kind,
+          projects: projects,
+          initialProjectId: project.projectId,
+        ),
+        itemBuilder: (context) => const [
+          PopupMenuItem(
+            value: 'invoice',
+            child: Text('New sales invoice'),
+          ),
+          PopupMenuItem(
+            value: 'purchaseOrder',
+            child: Text('New purchase order'),
+          ),
+          PopupMenuItem(
+            value: 'bill',
+            child: Text('Record supplier bill'),
+          ),
+        ],
+      ),
+      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: stream,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Text(
+                'Could not load project finance documents: ${snapshot.error}');
+          }
+          if (!snapshot.hasData) {
+            return const Padding(
+              padding: EdgeInsets.all(12),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+
+          final documents =
+              snapshot.data!.docs.map((document) => document.data()).toList()
+                ..sort(
+                  (a, b) => (b['issueDate']?.toString() ?? '')
+                      .compareTo(a['issueDate']?.toString() ?? ''),
+                );
+          if (documents.isEmpty) {
+            return const Text(
+                'No finance documents are linked to this project yet.');
+          }
+
+          return Column(
+            children: documents.map((document) {
+              final issueDate = DateTime.tryParse(
+                    document['issueDate']?.toString() ?? '',
+                  ) ??
+                  DateTime.now();
+              final amountValue = document['total'];
+              final amount = amountValue is num
+                  ? amountValue.toDouble()
+                  : double.tryParse(amountValue?.toString() ?? '') ?? 0;
+              final kindLabel = switch (document['kind']?.toString()) {
+                'invoice' => 'Sales invoice',
+                'purchaseOrder' => 'Purchase order',
+                'bill' => 'Supplier bill',
+                _ => 'Finance document',
+              };
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.receipt_long_outlined),
+                title:
+                    Text(document['number']?.toString() ?? 'Finance document'),
+                subtitle: Text(
+                  '$kindLabel • ${document['partyName'] ?? 'Party not recorded'} • '
+                  '${document['status'] ?? 'draft'} • '
+                  '${_dateFormat.format(issueDate)}',
+                ),
+                trailing: Text(_currency.format(amount)),
+              );
+            }).toList(),
+          );
+        },
       ),
     );
   }

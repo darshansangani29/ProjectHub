@@ -295,160 +295,161 @@ class DashboardScreen extends ConsumerWidget {
     WidgetRef ref,
     ValueChanged<MainSection>? onNavigate,
   ) {
-      final state = ref.watch(workspaceProvider);
-      final employeeMembers = state.members
-          .where((member) =>
-              member.status.toLowerCase() == 'active' &&
-              ![
-                UserRole.superAdmin,
-                UserRole.admin,
-                UserRole.itAdmin,
-                UserRole.hrManager,
-              ].contains(member.role))
-          .toList();
-      final pendingAppraisals = employeeMembers
-          .where((member) => member.appraisalStatus == 'notReviewed')
-          .length;
-      final reviewedAppraisals = employeeMembers
-          .where((member) => member.appraisalStatus != 'notReviewed')
-          .length;
-      final departments = employeeMembers
-          .map((member) => member.effectiveDepartment)
-          .where((department) => department.trim().isNotEmpty)
-          .toSet();
-      final onlineEmployees =
-          employeeMembers.where((member) => member.isOnline).length;
+    final state = ref.watch(workspaceProvider);
+    final employeeMembers = state.members
+        .where((member) =>
+            member.status.toLowerCase() == 'active' &&
+            ![
+              UserRole.superAdmin,
+              UserRole.admin,
+              UserRole.itAdmin,
+              UserRole.hrManager,
+            ].contains(member.role))
+        .toList();
+    final pendingAppraisals = employeeMembers
+        .where((member) => member.appraisalStatus == 'notReviewed')
+        .length;
+    final reviewedAppraisals = employeeMembers
+        .where((member) => member.appraisalStatus != 'notReviewed')
+        .length;
+    final departments = employeeMembers
+        .map((member) => member.effectiveDepartment)
+        .where((department) => department.trim().isNotEmpty)
+        .toSet();
+    final onlineEmployees =
+        employeeMembers.where((member) => member.isOnline).length;
 
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'People Operations Dashboard',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Employee, appraisal, attendance, team, and reporting tools.',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: 20),
-            ResponsiveGrid(
-              minTileWidth: 220,
-              children: [
-                StatCard(
-                  title: 'Active Employees',
-                  value: '${employeeMembers.length}',
-                  subtitle: 'Active people operations records',
-                  icon: Icons.badge_rounded,
-                  color: AppTheme.blue,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _RoleDashboardHeader(
+            companyName: state.company.name,
+            roleName: state.currentMember.role.label,
+            title: 'People Operations',
+            subtitle:
+                'Employee records, appraisals, attendance, leave, and workforce reporting.',
+            icon: Icons.people_alt_rounded,
+            color: AppTheme.violet,
+          ),
+          const SizedBox(height: 20),
+          ResponsiveGrid(
+            minTileWidth: 220,
+            children: [
+              StatCard(
+                title: 'Active Employees',
+                value: '${employeeMembers.length}',
+                subtitle: 'Active people operations records',
+                icon: Icons.badge_rounded,
+                color: AppTheme.blue,
+              ),
+              StatCard(
+                title: 'Online Now',
+                value: '$onlineEmployees',
+                subtitle: 'Employees currently online',
+                icon: Icons.wifi_tethering_rounded,
+                color: AppTheme.success,
+              ),
+              StatCard(
+                title: 'Pending Appraisals',
+                value: '$pendingAppraisals',
+                subtitle: 'Employees not yet reviewed',
+                icon: Icons.pending_actions_rounded,
+                color: AppTheme.warning,
+              ),
+              StatCard(
+                title: 'Reviewed Appraisals',
+                value: '$reviewedAppraisals',
+                subtitle: 'Completed appraisal records',
+                icon: Icons.workspace_premium_rounded,
+                color: AppTheme.violet,
+              ),
+              StatCard(
+                title: 'Departments',
+                value: '${departments.length}',
+                subtitle: 'People operations departments',
+                icon: Icons.apartment_rounded,
+                color: AppTheme.cyan,
+              ),
+              StatCard(
+                title: 'Teams',
+                value: '${state.teams.length}',
+                subtitle: 'Teams available to HR',
+                icon: Icons.groups_rounded,
+                color: AppTheme.success,
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'HR Workspaces',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
                 ),
-                StatCard(
-                  title: 'Online Now',
-                  value: '$onlineEmployees',
-                  subtitle: 'Employees currently online',
-                  icon: Icons.wifi_tethering_rounded,
-                  color: AppTheme.success,
-                ),
-                StatCard(
-                  title: 'Pending Appraisals',
-                  value: '$pendingAppraisals',
-                  subtitle: 'Employees not yet reviewed',
-                  icon: Icons.pending_actions_rounded,
-                  color: AppTheme.warning,
-                ),
-                StatCard(
-                  title: 'Reviewed Appraisals',
-                  value: '$reviewedAppraisals',
-                  subtitle: 'Completed appraisal records',
-                  icon: Icons.workspace_premium_rounded,
-                  color: AppTheme.violet,
-                ),
-                StatCard(
-                  title: 'Departments',
-                  value: '${departments.length}',
-                  subtitle: 'People operations departments',
-                  icon: Icons.apartment_rounded,
-                  color: AppTheme.cyan,
-                ),
-                StatCard(
-                  title: 'Teams',
-                  value: '${state.teams.length}',
-                  subtitle: 'Teams available to HR',
-                  icon: Icons.groups_rounded,
-                  color: AppTheme.success,
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'HR Workspaces',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-            ),
-            const SizedBox(height: 12),
-            ResponsiveGrid(
-              minTileWidth: 240,
-              children: [
-                _AdminShortcutCard(
-                  title: 'Employees',
-                  value: '${employeeMembers.length}',
-                  subtitle: 'People directory, roles, departments, and status.',
-                  icon: Icons.badge_rounded,
-                  color: AppTheme.blue,
-                  onTap: () => onNavigate?.call(MainSection.employees),
-                ),
-                _AdminShortcutCard(
-                  title: 'Appraisals',
-                  value: '$pendingAppraisals pending',
-                  subtitle: 'Performance reviews and career actions.',
-                  icon: Icons.workspace_premium_rounded,
-                  color: AppTheme.violet,
-                  onTap: () => onNavigate?.call(MainSection.appraisals),
-                ),
-                _AdminShortcutCard(
-                  title: 'Attendance',
-                  value: '$onlineEmployees online',
-                  subtitle: 'Attendance records and fingerprint enrollment.',
-                  icon: Icons.fingerprint_rounded,
-                  color: AppTheme.success,
-                  onTap: () => onNavigate?.call(MainSection.attendance),
-                ),
-                _AdminShortcutCard(
-                  title: 'Teams',
-                  value: '${state.teams.length}',
-                  subtitle: 'Team structure and people assignments.',
-                  icon: Icons.groups_rounded,
-                  color: AppTheme.cyan,
-                  onTap: () => onNavigate?.call(MainSection.teams),
-                ),
-                _AdminShortcutCard(
-                  title: 'Reports',
-                  value: 'People reports',
-                  subtitle: 'Employee, appraisal, and workforce reporting.',
-                  icon: Icons.insert_chart_rounded,
-                  color: AppTheme.warning,
-                  onTap: () => onNavigate?.call(MainSection.reports),
-                ),
-                _AdminShortcutCard(
-                  title: 'Notifications',
-                  value: '${state.myNotifications.length}',
-                  subtitle: 'Private HR inbox and work alerts.',
-                  icon: Icons.notifications_rounded,
-                  color: AppTheme.danger,
-                  onTap: () => onNavigate?.call(MainSection.notifications),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
+          ),
+          const SizedBox(height: 12),
+          ResponsiveGrid(
+            minTileWidth: 240,
+            children: [
+              _AdminShortcutCard(
+                title: 'Employees',
+                value: '${employeeMembers.length}',
+                subtitle: 'People directory, roles, departments, and status.',
+                icon: Icons.badge_rounded,
+                color: AppTheme.blue,
+                onTap: () => onNavigate?.call(MainSection.employees),
+              ),
+              _AdminShortcutCard(
+                title: 'Appraisals',
+                value: '$pendingAppraisals pending',
+                subtitle: 'Performance reviews and career actions.',
+                icon: Icons.workspace_premium_rounded,
+                color: AppTheme.violet,
+                onTap: () => onNavigate?.call(MainSection.appraisals),
+              ),
+              _AdminShortcutCard(
+                title: 'Attendance',
+                value: '$onlineEmployees online',
+                subtitle: 'Attendance records and fingerprint enrollment.',
+                icon: Icons.fingerprint_rounded,
+                color: AppTheme.success,
+                onTap: () => onNavigate?.call(MainSection.attendance),
+              ),
+              _AdminShortcutCard(
+                title: 'Teams',
+                value: '${state.teams.length}',
+                subtitle: 'Team structure and people assignments.',
+                icon: Icons.groups_rounded,
+                color: AppTheme.cyan,
+                onTap: () => onNavigate?.call(MainSection.teams),
+              ),
+              _AdminShortcutCard(
+                title: 'Reports',
+                value: 'People reports',
+                subtitle: 'Employee, appraisal, and workforce reporting.',
+                icon: Icons.insert_chart_rounded,
+                color: AppTheme.warning,
+                onTap: () => onNavigate?.call(MainSection.reports),
+              ),
+              _AdminShortcutCard(
+                title: 'Notifications',
+                value: '${state.myNotifications.length}',
+                subtitle: 'Private HR inbox and work alerts.',
+                icon: Icons.notifications_rounded,
+                color: AppTheme.danger,
+                onTap: () => onNavigate?.call(MainSection.notifications),
+              ),
+              _LeaveApprovalShortcutCard(
+                state: state,
+                hrQueue: true,
+                onNavigate: onNavigate,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildManagerDashboard(
@@ -457,14 +458,12 @@ class DashboardScreen extends ConsumerWidget {
     ValueChanged<MainSection>? onNavigate,
   ) {
     final state = ref.watch(workspaceProvider);
-    final activeProjects = state.visibleProjects
-        .where((project) => !project.isArchived)
-        .toList();
+    final activeProjects =
+        state.visibleProjects.where((project) => !project.isArchived).toList();
     final openTasks = state.visibleTasks
         .where((task) => task.status != TaskStatus.completed)
         .toList();
-    final overdueTasks =
-        openTasks.where((task) => task.isOverdue).toList();
+    final overdueTasks = openTasks.where((task) => task.isOverdue).toList();
     final reviewQueue = openTasks
         .where((task) =>
             task.status == TaskStatus.review ||
@@ -482,18 +481,14 @@ class DashboardScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Delivery Management Dashboard',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Projects, tasks, teams, delivery timeline, reports, and workforce execution.',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+          _RoleDashboardHeader(
+            companyName: state.company.name,
+            roleName: state.currentMember.role.label,
+            title: 'Delivery Management',
+            subtitle:
+                'Projects, tasks, teams, timeline, reports, and team leave approvals.',
+            icon: Icons.workspaces_rounded,
+            color: AppTheme.blue,
           ),
           const SizedBox(height: 20),
           ResponsiveGrid(
@@ -626,6 +621,11 @@ class DashboardScreen extends ConsumerWidget {
                 color: AppTheme.violet,
                 onTap: () => onNavigate?.call(MainSection.appraisals),
               ),
+              _LeaveApprovalShortcutCard(
+                state: state,
+                hrQueue: false,
+                onNavigate: onNavigate,
+              ),
             ],
           ),
         ],
@@ -653,8 +653,7 @@ class DashboardScreen extends ConsumerWidget {
         .toList();
     final openTasks =
         teamTasks.where((task) => task.status != TaskStatus.completed).toList();
-    final overdueTasks =
-        openTasks.where((task) => task.isOverdue).toList();
+    final overdueTasks = openTasks.where((task) => task.isOverdue).toList();
     final reviewQueue = openTasks
         .where((task) =>
             task.status == TaskStatus.review ||
@@ -673,18 +672,14 @@ class DashboardScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Team Lead Dashboard',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Team execution, tasks, reviews, timeline, and workforce delivery.',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+          _RoleDashboardHeader(
+            companyName: state.company.name,
+            roleName: current.role.label,
+            title: 'Team Lead',
+            subtitle:
+                'Team execution, reviews, workload, timeline, and leave approvals.',
+            icon: Icons.groups_rounded,
+            color: AppTheme.cyan,
           ),
           const SizedBox(height: 20),
           ResponsiveGrid(
@@ -802,6 +797,11 @@ class DashboardScreen extends ConsumerWidget {
                 color: AppTheme.warning,
                 onTap: () => onNavigate?.call(MainSection.reports),
               ),
+              _LeaveApprovalShortcutCard(
+                state: state,
+                hrQueue: false,
+                onNavigate: onNavigate,
+              ),
             ],
           ),
         ],
@@ -822,26 +822,23 @@ class DashboardScreen extends ConsumerWidget {
             member.role != UserRole.itAdmin &&
             member.role != UserRole.itSupport)
         .length;
-    final onlineEmployees =
-        state.onlineMembers.where((member) => member.role != UserRole.itAdmin).length;
+    final onlineEmployees = state.onlineMembers
+        .where((member) => member.role != UserRole.itAdmin)
+        .length;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'IT Administration Dashboard',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Security, integrations, attendance, support tickets, reports, and settings.',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+          _RoleDashboardHeader(
+            companyName: state.company.name,
+            roleName: state.currentMember.role.label,
+            title: 'IT Administration',
+            subtitle:
+                'Infrastructure, attendance, support, company tools, and personal leave.',
+            icon: Icons.admin_panel_settings_rounded,
+            color: AppTheme.blue,
           ),
           const SizedBox(height: 20),
           ResponsiveGrid(
@@ -938,6 +935,15 @@ class DashboardScreen extends ConsumerWidget {
                 color: AppTheme.blue,
                 onTap: () => onNavigate?.call(MainSection.notifications),
               ),
+              _AdminShortcutCard(
+                title: 'Leave Management',
+                value: 'My leave',
+                subtitle:
+                    'Submit a leave request and track its approval status.',
+                icon: Icons.event_available_rounded,
+                color: AppTheme.violet,
+                onTap: () => onNavigate?.call(MainSection.leaveManagement),
+              ),
             ],
           ),
         ],
@@ -964,18 +970,14 @@ class DashboardScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'IT Support Dashboard',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Support tickets, employee lookup, team context, and notifications.',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+          _RoleDashboardHeader(
+            companyName: state.company.name,
+            roleName: state.currentMember.role.label,
+            title: 'IT Support',
+            subtitle:
+                'Ticket triage, employee lookup, team context, and your leave requests.',
+            icon: Icons.support_agent_rounded,
+            color: AppTheme.warning,
           ),
           const SizedBox(height: 20),
           ResponsiveGrid(
@@ -1055,6 +1057,15 @@ class DashboardScreen extends ConsumerWidget {
                 icon: Icons.auto_awesome_rounded,
                 color: AppTheme.violet,
                 onTap: () => onNavigate?.call(MainSection.aiCopilot),
+              ),
+              _AdminShortcutCard(
+                title: 'Leave Management',
+                value: 'My leave',
+                subtitle:
+                    'Submit a leave request and track its approval status.',
+                icon: Icons.event_available_rounded,
+                color: AppTheme.blue,
+                onTap: () => onNavigate?.call(MainSection.leaveManagement),
               ),
             ],
           ),
@@ -1391,6 +1402,158 @@ class _AdminShortcutCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _RoleDashboardHeader extends StatelessWidget {
+  const _RoleDashboardHeader({
+    required this.companyName,
+    required this.roleName,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+  });
+
+  final String companyName;
+  final String roleName;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final workspaceName =
+        companyName.trim().isEmpty ? 'Company workspace' : companyName.trim();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .07),
+        border: Border.all(color: color.withValues(alpha: .18)),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            height: 52,
+            width: 52,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .14),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(icon, color: color, size: 26),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$workspaceName  •  $roleName',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LeaveApprovalShortcutCard extends StatelessWidget {
+  const _LeaveApprovalShortcutCard({
+    required this.state,
+    required this.hrQueue,
+    required this.onNavigate,
+  });
+
+  final WorkspaceState state;
+  final bool hrQueue;
+  final ValueChanged<MainSection>? onNavigate;
+
+  @override
+  Widget build(BuildContext context) {
+    final companyId = state.company.companyId.trim();
+    Stream<QuerySnapshot<Map<String, dynamic>>>? stream;
+    if (AppConfig.useFirebase &&
+        companyId.isNotEmpty &&
+        companyId != 'platform') {
+      Query<Map<String, dynamic>> query = FirebaseFirestore.instance
+          .collection('companies')
+          .doc(companyId)
+          .collection('leaveRequests');
+      if (!hrQueue) {
+        query = query.where(
+          'managerApproverId',
+          isEqualTo: state.currentMember.uid,
+        );
+      }
+      stream = query.snapshots();
+    }
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs;
+        final pendingCount = docs
+                ?.where(
+                  (doc) =>
+                      doc.data()['status'] ==
+                      (hrQueue ? 'hr_pending' : 'manager_pending'),
+                )
+                .length ??
+            0;
+        final value = snapshot.hasError
+            ? '!'
+            : stream == null
+                ? '—'
+                : docs == null
+                    ? '…'
+                    : '$pendingCount';
+        final subtitle = snapshot.hasError
+            ? 'Could not load leave requests'
+            : stream == null
+                ? 'Leave request service unavailable'
+                : docs == null
+                    ? 'Loading approvals…'
+                    : hrQueue
+                        ? 'Awaiting HR/Admin review'
+                        : 'Assigned to you for review';
+
+        return _AdminShortcutCard(
+          title: 'Leave approvals',
+          value: value,
+          subtitle: subtitle,
+          icon: Icons.event_available_rounded,
+          color: AppTheme.violet,
+          onTap: () => onNavigate?.call(MainSection.leaveManagement),
+        );
+      },
     );
   }
 }

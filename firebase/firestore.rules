@@ -1,0 +1,2156 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Helper functions checking both singular 'user' and plural 'users' collections
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function userSingularPath(uid) {
+      return /databases/$(database)/documents/user/$(uid);
+    }
+
+    function isSuperAdmin() {
+      return signedIn() && (
+        request.auth.token.isSuperAdmin == true
+        || (
+          exists(userPath(request.auth.uid))
+          && get(userPath(request.auth.uid)).data.role in [
+            'superAdmin',
+            'Super Admin',
+            'super_admin',
+            'superadmin',
+            'platformSuperAdmin',
+            'Platform Super Admin'
+          ]
+          && (
+            get(userPath(request.auth.uid)).data.status == null
+            || get(userPath(request.auth.uid)).data.status in ['active', 'enabled']
+          )
+        )
+        || (
+          exists(userSingularPath(request.auth.uid))
+          && get(userSingularPath(request.auth.uid)).data.role in [
+            'superAdmin',
+            'Super Admin',
+            'super_admin',
+            'superadmin',
+            'platformSuperAdmin',
+            'Platform Super Admin'
+          ]
+          && (
+            get(userSingularPath(request.auth.uid)).data.status == null
+            || get(userSingularPath(request.auth.uid)).data.status in ['active', 'enabled']
+          )
+        )
+      );
+    }
+
+    function memberPath(companyId, uid) {
+      return /databases/$(database)/documents/companies/$(companyId)/members/$(uid);
+    }
+
+    function bootstrapPath(companyId) {
+      return /databases/$(database)/documents/companies/$(companyId)/settings/bootstrap;
+    }
+
+    function invitePath(companyId, inviteId) {
+      return /databases/$(database)/documents/companies/$(companyId)/invites/$(inviteId);
+    }
+
+    function memberDoc(companyId) {
+      return get(memberPath(companyId, request.auth.uid));
+    }
+
+    function role(companyId) {
+      return memberDoc(companyId).data.role;
+    }
+
+    function portalPostSettingsPath(companyId) {
+      return /databases/$(database)/documents/companies/$(companyId)/settings/portalPosts;
+    }
+
+    function isCorePortalPost(roleValue) {
+      return roleValue in ['superAdmin', 'admin', 'itAdmin'];
+    }
+
+    function isPortalPostActive(companyId, roleValue) {
+      return isCorePortalPost(roleValue)
+        || !exists(portalPostSettingsPath(companyId))
+        || roleValue in get(portalPostSettingsPath(companyId)).data.enabledRoleValues;
+    }
+
+    function portalPostSettingsIsValid() {
+      return request.resource.data.enabledRoleValues is list
+        && request.resource.data.enabledRoleValues.hasAll([
+          'superAdmin',
+          'admin',
+          'itAdmin'
+        ]);
+    }
+
+    function isCompanyMember(companyId) {
+      return signedIn()
+        && exists(memberPath(companyId, request.auth.uid))
+        && memberDoc(companyId).data.status == 'active';
+    }
+
+    function attendanceMembershipIsEnabled(companyId) {
+      return (
+        (
+          'status' in memberDoc(companyId).data.keys()
+          && memberDoc(companyId).data.status in ['active', 'enabled', '']
+        )
+        || (
+          !('status' in memberDoc(companyId).data.keys())
+          && (
+            !('state' in memberDoc(companyId).data.keys())
+            || memberDoc(companyId).data.state in ['active', 'enabled', '']
+          )
+        )
+      );
+    }
+
+    function isAttendanceMember(companyId) {
+      return signedIn()
+        && exists(memberPath(companyId, request.auth.uid))
+        && attendanceMembershipIsEnabled(companyId);
+    }
+
+    function hasRole(companyId, roles) {
+      return isCompanyMember(companyId)
+        && role(companyId) in roles
+        && isPortalPostActive(companyId, role(companyId));
+    }
+
+    function canManageCompany(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin']) || isSuperAdmin();
+    }
+
+    function canManageInfrastructure(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'itAdmin', 'devOps']) || isSuperAdmin();
+    }
+
+    function canManageProjects(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'projectManager']) || isSuperAdmin();
+    }
+
+    function canEditProject(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'projectManager', 'teamLead']) || isSuperAdmin();
+    }
+
+    function canCreateTasks(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'projectManager', 'teamLead']) || isSuperAdmin();
+    }
+
+    function canManageTaskForces(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'projectManager', 'teamLead', 'hrManager']) || isSuperAdmin();
+    }
+
+    function canAssignTasks(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'projectManager', 'teamLead']) || isSuperAdmin();
+    }
+
+    function canMoveOwnTasks(companyId) {
+      return hasRole(companyId, ['developer', 'qaTester', 'designer', 'devOps', 'employee']) || isSuperAdmin();
+    }
+
+    function canManagePeople(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'hrManager']) || isSuperAdmin();
+    }
+
+    function canManageFinancialAccounts(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'accountant']) || isSuperAdmin();
+    }
+
+    function canManageAttendance(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'itAdmin', 'hrManager']) || isSuperAdmin();
+    }
+
+    function canManageResignations(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'itAdmin', 'hrManager']) || isSuperAdmin();
+    }
+
+    function isNotBlockedForResignation(companyId) {
+      return !(memberDoc(companyId).data.get('permanentlyTerminated', false) == true)
+        && memberDoc(companyId).data.get('loginEnabled', true) != false
+        && memberDoc(companyId).data.get('accountStatus', 'active') != 'terminated'
+        && memberDoc(companyId).data.get('accountStatus', 'active') != 'suspended';
+    }
+
+    function isEligibleLeaveManager(companyId, managerId, employeeId) {
+      return managerId is string
+        && managerId.size() > 0
+        && managerId != employeeId
+        && exists(memberPath(companyId, managerId))
+        && get(memberPath(companyId, managerId)).data.get('status', '') == 'active'
+        && get(memberPath(companyId, managerId)).data.get('role', '') in [
+          'superAdmin',
+          'admin',
+          'hrManager',
+          'projectManager',
+          'teamLead'
+        ];
+    }
+
+    function assignedReportingManagerId(companyId) {
+      let memberData = memberDoc(companyId).data;
+      let managerId = memberData.get('reportingManagerId', null);
+      return managerId == null ? memberData.get('managerId', null) : managerId;
+    }
+
+    function hasCorrectLeaveApprover(companyId) {
+      let managerId = assignedReportingManagerId(companyId);
+      let hasEligibleManager = isEligibleLeaveManager(
+        companyId,
+        managerId,
+        request.auth.uid
+      );
+      return (hasEligibleManager
+          && request.resource.data.managerApproverId == managerId)
+        || (!hasEligibleManager
+          && request.resource.data.managerApproverId == null);
+    }
+
+    function isValidLeaveRequestCreate(companyId) {
+      return request.resource.data.keys().hasAll([
+          'employeeUid',
+          'employeeId',
+          'employeeName',
+          'employeeEmail',
+          'department',
+          'managerApproverUid',
+          'managerApproverId',
+          'leaveTypeId',
+          'leaveTypeName',
+          'paid',
+          'startDate',
+          'endDate',
+          'days',
+          'reason',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'employeeUid',
+          'employeeId',
+          'employeeName',
+          'employeeEmail',
+          'department',
+          'managerApproverUid',
+          'managerApproverId',
+          'leaveTypeId',
+          'leaveTypeName',
+          'paid',
+          'startDate',
+          'endDate',
+          'days',
+          'reason',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.employeeUid == request.auth.uid
+        && request.resource.data.employeeId == request.resource.data.employeeUid
+        && request.resource.data.managerApproverUid
+          == request.resource.data.managerApproverId
+        && request.resource.data.employeeName == memberDoc(companyId).data.get('displayName', '')
+        && request.resource.data.employeeEmail == memberDoc(companyId).data.get('email', '')
+        && request.resource.data.department is string
+        && request.resource.data.leaveTypeId is string
+        && request.resource.data.leaveTypeId.size() > 0
+        && exists(/databases/$(database)/documents/companies/$(companyId)/leavePolicies/$(request.resource.data.leaveTypeId))
+        && get(/databases/$(database)/documents/companies/$(companyId)/leavePolicies/$(request.resource.data.leaveTypeId)).data.active == true
+        && request.resource.data.leaveTypeName
+          == get(/databases/$(database)/documents/companies/$(companyId)/leavePolicies/$(request.resource.data.leaveTypeId)).data.name
+        && request.resource.data.paid
+          == get(/databases/$(database)/documents/companies/$(companyId)/leavePolicies/$(request.resource.data.leaveTypeId)).data.paid
+        && request.resource.data.paid is bool
+        && request.resource.data.startDate is string
+        && request.resource.data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.endDate is string
+        && request.resource.data.endDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.startDate <= request.resource.data.endDate
+        && (request.resource.data.days is int || request.resource.data.days is float)
+        && request.resource.data.days > 0
+        && request.resource.data.days <= 366
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && hasCorrectLeaveApprover(companyId)
+        && request.resource.data.status
+          == (isEligibleLeaveManager(
+                  companyId,
+                  assignedReportingManagerId(companyId),
+                  request.auth.uid
+                )
+              ? 'manager_pending'
+              : 'hr_pending')
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function isValidLeavePolicy() {
+      return request.resource.data.keys().hasAll([
+          'name',
+          'annualDays',
+          'paid',
+          'active',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'name',
+          'annualDays',
+          'paid',
+          'active',
+          'updatedBy',
+          'updatedAt',
+          'createdAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && (request.resource.data.annualDays is int
+          || request.resource.data.annualDays is float)
+        && request.resource.data.annualDays >= 0
+        && request.resource.data.annualDays <= 366
+        && request.resource.data.paid is bool
+        && request.resource.data.active is bool
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function isSafeResignationMemberUpdate(companyId, uid) {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      return request.auth.uid != uid
+        && changedKeys.hasOnly([
+          'loginEnabled',
+          'isActive',
+          'accountStatus',
+          'permanentlyTerminated',
+          'updatedAt',
+          'terminatedAt',
+          'terminationReason'
+        ])
+        && changedKeys.hasAny([
+          'loginEnabled',
+          'isActive',
+          'accountStatus',
+          'permanentlyTerminated'
+        ])
+        && request.resource.data.loginEnabled is bool
+        && request.resource.data.isActive is bool
+        && request.resource.data.isActive == request.resource.data.loginEnabled
+        && request.resource.data.permanentlyTerminated is bool
+        && request.resource.data.accountStatus in ['active', 'suspended', 'terminated']
+        && request.resource.data.updatedAt == request.time
+        && !(
+          resource.data.get('permanentlyTerminated', false) == true
+          && request.resource.data.permanentlyTerminated == false
+        )
+        && (
+          (
+            request.resource.data.accountStatus == 'active'
+            && request.resource.data.loginEnabled == true
+            && request.resource.data.permanentlyTerminated == false
+          )
+          || (
+            request.resource.data.accountStatus == 'suspended'
+            && request.resource.data.loginEnabled == false
+            && request.resource.data.permanentlyTerminated == false
+          )
+          || (
+            request.resource.data.accountStatus == 'terminated'
+            && request.resource.data.loginEnabled == false
+            && request.resource.data.permanentlyTerminated == true
+            && request.resource.data.terminatedAt == request.time
+            && request.resource.data.terminationReason is string
+            && request.resource.data.terminationReason.size() >= 4
+          )
+        )
+        && existsAfter(/databases/$(database)/documents/companies/$(companyId)/resignationRequests/$(uid))
+        && getAfter(/databases/$(database)/documents/companies/$(companyId)/resignationRequests/$(uid)).data.employeeUid == uid
+        && getAfter(/databases/$(database)/documents/companies/$(companyId)/resignationRequests/$(uid)).data.loginEnabled
+          == request.resource.data.loginEnabled
+        && getAfter(/databases/$(database)/documents/companies/$(companyId)/resignationRequests/$(uid)).data.accountStatus
+          == request.resource.data.accountStatus
+        && getAfter(/databases/$(database)/documents/companies/$(companyId)/resignationRequests/$(uid)).data.get('permanentlyTerminated', false)
+          == request.resource.data.permanentlyTerminated;
+    }
+
+    function canEditTimeline(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'projectManager', 'teamLead']) || isSuperAdmin();
+    }
+
+    function canEditAppraisals(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'projectManager', 'teamLead', 'hrManager']) || isSuperAdmin();
+    }
+
+    function canRecommendCareerActions(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'projectManager', 'teamLead', 'hrManager']) || isSuperAdmin();
+    }
+
+    function canReviewCareerActions(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'hrManager']) || isSuperAdmin();
+    }
+
+    function managedRoleValues() {
+      return [
+        'admin',
+        'itAdmin',
+        'hrManager',
+        'projectManager',
+        'teamLead',
+        'developer',
+        'qaTester',
+        'designer',
+        'devOps',
+        'employee',
+        'clientViewer'
+      ];
+    }
+
+    function protectedRoleValues() {
+      return [
+        'superAdmin',
+        'Super Admin',
+        'super_admin',
+        'superadmin',
+        'platformSuperAdmin',
+        'Platform Super Admin'
+      ];
+    }
+
+    function isProtectedRoleValue(roleValue) {
+      return roleValue in protectedRoleValues();
+    }
+
+    function canManagePeopleForKnownRootUserCompany() {
+      return (resource.data.companyId is string && canManagePeople(resource.data.companyId))
+        || (resource.data.selectedCompanyId is string && canManagePeople(resource.data.selectedCompanyId))
+        || (resource.data.activeCompanyId is string && canManagePeople(resource.data.activeCompanyId))
+        || (resource.data.currentCompanyId is string && canManagePeople(resource.data.currentCompanyId))
+        || (resource.data.defaultCompanyId is string && canManagePeople(resource.data.defaultCompanyId));
+    }
+
+    function canReadRootUserForPeopleAdmin() {
+      return signedIn()
+        && canManagePeopleForKnownRootUserCompany();
+    }
+
+    function isOwnSafeRootUserUpdate(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'name',
+          'email',
+          'phone',
+          'photoURL',
+          'photoUrl',
+          'avatarUrl',
+          'city',
+          'department',
+          'jobTitle',
+          'location',
+          'available',
+          'isOnline',
+          'lastSeenAt',
+          'updatedAt',
+          'selectedCompanyId',
+          'activeCompanyId',
+          'currentCompanyId',
+          'defaultCompanyId',
+          'language',
+          'locale',
+          'notificationSettings',
+          'deviceInfo'
+        ]);
+    }
+
+    function canPeopleAdminUpdateRootUserRole(uid) {
+      return signedIn()
+        && uid != request.auth.uid
+        && canManagePeopleForKnownRootUserCompany()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'role',
+          'roleLabel',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && request.resource.data.role in managedRoleValues()
+        && !isProtectedRoleValue(resource.data.role)
+        && !isProtectedRoleValue(request.resource.data.role);
+    }
+
+    function canViewReports(companyId) {
+      return hasRole(companyId, [
+        'superAdmin',
+        'admin',
+        'itAdmin',
+        'projectManager',
+        'teamLead',
+        'hrManager',
+        'clientViewer'
+      ]) || isSuperAdmin();
+    }
+
+    function canGenerateReports(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'projectManager', 'hrManager']) || isSuperAdmin();
+    }
+
+    function canViewAudit(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'itAdmin']) || isSuperAdmin();
+    }
+
+    function canManageSettings(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'itAdmin']) || isSuperAdmin();
+    }
+
+    function canViewFullProjectProgress(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'itAdmin', 'projectManager', 'teamLead']) || isSuperAdmin();
+    }
+
+    function isInvitedSelfBootstrap(companyId, uid) {
+      return signedIn()
+        && uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.inviteId is string
+        && exists(invitePath(companyId, request.resource.data.inviteId))
+        && get(invitePath(companyId, request.resource.data.inviteId)).data.email == request.auth.token.email
+        && get(invitePath(companyId, request.resource.data.inviteId)).data.role == request.resource.data.role
+        && get(invitePath(companyId, request.resource.data.inviteId)).data.status in ['active', 'claimed']
+        && request.resource.data.status == 'active';
+    }
+
+    function canClaimOwnInvite(companyId, inviteId) {
+      return signedIn()
+        && resource.data.email == request.auth.token.email
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.claimedBy == request.auth.uid
+        && request.resource.data.status == 'claimed'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'claimedBy',
+          'claimedAt',
+          'status'
+        ]);
+    }
+
+    function isOwnInviteLookup() {
+      return signedIn()
+        && resource.data.email is string
+        && resource.data.email == request.auth.token.email;
+    }
+
+    function isOwnSafeMemberUpdate(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'department',
+          'jobTitle',
+          'location',
+          'available',
+          'isOnline',
+          'lastSeenAt',
+          'updatedAt'
+        ]);
+    }
+
+    function isSafeAppraisalUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'appraisalScore',
+          'previousAppraisalScore',
+          'appraisalNotes',
+          'appraisalStatus',
+          'appraisalTemplateId',
+          'appraisalCompetencyScores',
+          'appraisalSelfReview',
+          'appraisalManagerReview',
+          'appraisalPeerReview',
+          'appraisalPeriod',
+          'appraisalUpdatedAt',
+          'appraisalUpdatedBy'
+        ])
+        && request.resource.data.appraisalScore is int
+        && request.resource.data.appraisalScore >= 0
+        && request.resource.data.appraisalScore <= 100
+        && request.resource.data.appraisalStatus is string
+        && request.resource.data.appraisalTemplateId is string
+        && request.resource.data.appraisalCompetencyScores is map
+        && request.resource.data.appraisalUpdatedBy == request.auth.uid;
+    }
+
+    function canReadTaskDoc(companyId) {
+      return isCompanyMember(companyId) || isSuperAdmin();
+    }
+
+    function canReadTaskById(companyId, taskId) {
+      return isCompanyMember(companyId) || isSuperAdmin();
+    }
+
+    function isAssignedToExistingTask() {
+      return resource.data.assignedToIds is list
+        && request.auth.uid in resource.data.assignedToIds;
+    }
+
+    function isOwnSafeTaskProgressUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'status',
+        'kanbanRank',
+        'completedAt',
+        'updatedAt',
+        'loggedHours',
+        'activeWorkTimerUserId',
+        'activeWorkTimerStartedAt',
+        'commentsCount',
+        'attachmentsCount'
+      ]);
+    }
+
+    function employmentActionCreateIsValid(companyId) {
+      return request.resource.data.companyId == companyId
+        && request.resource.data.employeeId is string
+        && exists(memberPath(companyId, request.resource.data.employeeId))
+        && request.resource.data.recommendedBy == request.auth.uid
+        && request.resource.data.status == 'recommended'
+        && request.resource.data.actionType in [
+          'promotion',
+          'demotion',
+          'roleChange',
+          'departmentTransfer',
+          'gradeChange',
+          'salaryBandChange',
+          'probationExtension',
+          'performanceImprovementPlan',
+          'contractRenewal',
+          'exitRecommendation'
+        ];
+    }
+
+    function isValidCompanyMember(companyId, uid) {
+      return uid is string
+        && exists(memberPath(companyId, uid))
+        && get(memberPath(companyId, uid)).data.status == 'active';
+    }
+
+    function canCreatePrivateNotification(companyId) {
+      return (canAssignTasks(companyId) || canManageInfrastructure(companyId))
+        && request.resource.data.recipientId is string
+        && isValidCompanyMember(companyId, request.resource.data.recipientId)
+        && request.resource.data.type in [
+          'taskAssigned',
+          'taskUpdated',
+          'taskCompleted',
+          'deadlineReminder',
+          'projectUpdated',
+          'teamMention',
+          'securityAlert',
+          'meetingInvite',
+          'callInvite'
+        ];
+    }
+
+    function taskWriteShapeIsValid(companyId) {
+      return request.resource.data.companyId == companyId
+        && request.resource.data.title is string
+        && request.resource.data.status in [
+          'backlog',
+          'todo',
+          'inProgress',
+          'review',
+          'testing',
+          'completed'
+        ]
+        && request.resource.data.priority in [
+          'low',
+          'medium',
+          'high',
+          'critical'
+        ]
+        && request.resource.data.assignedToIds is list;
+    }
+
+    function uiConfigHasVersion() {
+      return request.resource.data.version is int
+        && request.resource.data.version > 0;
+    }
+
+    function mobileEmployeeConfigShapeIsValid() {
+      return uiConfigHasVersion()
+        && request.resource.data.enabled is bool
+        && (!('bottomTabs' in request.resource.data.keys()) || request.resource.data.bottomTabs is list)
+        && (!('homeCards' in request.resource.data.keys()) || request.resource.data.homeCards is list)
+        && (!('taskCardFields' in request.resource.data.keys()) || request.resource.data.taskCardFields is list)
+        && (!('projectCardFields' in request.resource.data.keys()) || request.resource.data.projectCardFields is list)
+        && (!('compactMode' in request.resource.data.keys()) || request.resource.data.compactMode is bool)
+        && (!('topNav' in request.resource.data.keys()) || request.resource.data.topNav is map)
+        && (!('bottomNav' in request.resource.data.keys()) || request.resource.data.bottomNav is map)
+        && (!('floatingTopNav' in request.resource.data.keys()) || request.resource.data.floatingTopNav is map)
+        && (!('floatingBottomNav' in request.resource.data.keys()) || request.resource.data.floatingBottomNav is map)
+        && (!('layoutConfig' in request.resource.data.keys()) || request.resource.data.layoutConfig is map)
+        && (!('navigationConfig' in request.resource.data.keys()) || request.resource.data.navigationConfig is map)
+        && (!('responsiveNav' in request.resource.data.keys()) || request.resource.data.responsiveNav is map)
+        && (!('edgeToEdgeConfig' in request.resource.data.keys()) || request.resource.data.edgeToEdgeConfig is map)
+        && (!('scrollAwareTopPadding' in request.resource.data.keys()) || request.resource.data.scrollAwareTopPadding is map)
+        && (!('screenConfigs' in request.resource.data.keys()) || request.resource.data.screenConfigs is map)
+        && (!('screenOverrides' in request.resource.data.keys()) || request.resource.data.screenOverrides is map)
+        && (!('screenRegistry' in request.resource.data.keys()) || request.resource.data.screenRegistry is map)
+        && (!('navigationGraph' in request.resource.data.keys()) || request.resource.data.navigationGraph is map)
+        && (!('rendererCompatibility' in request.resource.data.keys()) || request.resource.data.rendererCompatibility is map)
+        && (!('rendererSafety' in request.resource.data.keys()) || request.resource.data.rendererSafety is map)
+        && (!('supportedWidgets' in request.resource.data.keys()) || request.resource.data.supportedWidgets is list)
+        && (!('uiTemplates' in request.resource.data.keys()) || request.resource.data.uiTemplates is map)
+        && (!('wireframeSystem' in request.resource.data.keys()) || request.resource.data.wireframeSystem is map)
+        && (!('scratchBuild' in request.resource.data.keys()) || request.resource.data.scratchBuild is map)
+        && (!('brand' in request.resource.data.keys()) || request.resource.data.brand is map)
+        && (!('designSystem' in request.resource.data.keys()) || request.resource.data.designSystem is map)
+        && (!('animationConfig' in request.resource.data.keys()) || request.resource.data.animationConfig is map)
+        && (!('homeLayout' in request.resource.data.keys()) || request.resource.data.homeLayout is map)
+        && (!('homeCardConfig' in request.resource.data.keys()) || request.resource.data.homeCardConfig is map)
+        && (!('projectCard' in request.resource.data.keys()) || request.resource.data.projectCard is map)
+        && (!('projectCardVariant' in request.resource.data.keys()) || request.resource.data.projectCardVariant is string)
+        && (!('projectListConfig' in request.resource.data.keys()) || request.resource.data.projectListConfig is map)
+        && (!('projectPage' in request.resource.data.keys()) || request.resource.data.projectPage is map)
+        && (!('projectPageResponsiveConfig' in request.resource.data.keys()) || request.resource.data.projectPageResponsiveConfig is map)
+        && (!('taskCard' in request.resource.data.keys()) || request.resource.data.taskCard is map)
+        && (!('taskCardVariant' in request.resource.data.keys()) || request.resource.data.taskCardVariant is string)
+        && (!('taskListConfig' in request.resource.data.keys()) || request.resource.data.taskListConfig is map)
+        && (!('profileFields' in request.resource.data.keys()) || request.resource.data.profileFields is list)
+        && (!('profileActions' in request.resource.data.keys()) || request.resource.data.profileActions is map)
+        && (!('profileCardConfig' in request.resource.data.keys()) || request.resource.data.profileCardConfig is map)
+        && (!('calendarInteractionConfig' in request.resource.data.keys()) || request.resource.data.calendarInteractionConfig is map)
+        && (!('nestedDataModules' in request.resource.data.keys()) || request.resource.data.nestedDataModules is map)
+        && (!('inboxConfig' in request.resource.data.keys()) || request.resource.data.inboxConfig is map)
+        && (!('notificationAlertConfig' in request.resource.data.keys()) || request.resource.data.notificationAlertConfig is map)
+        && (!('notificationSoundOptions' in request.resource.data.keys()) || request.resource.data.notificationSoundOptions is map)
+        && (!('meetingAccessConfig' in request.resource.data.keys()) || request.resource.data.meetingAccessConfig is map)
+        && (!('adminPages' in request.resource.data.keys()) || request.resource.data.adminPages is map)
+        && (!('sideMenuConfig' in request.resource.data.keys()) || request.resource.data.sideMenuConfig is map)
+        && (!('universalSearchConfig' in request.resource.data.keys()) || request.resource.data.universalSearchConfig is map)
+        && (!('pageSearch' in request.resource.data.keys()) || request.resource.data.pageSearch is map)
+        && (!('quickActionDock' in request.resource.data.keys()) || request.resource.data.quickActionDock is map)
+        && (!('authUiPolicy' in request.resource.data.keys()) || request.resource.data.authUiPolicy is map)
+        && (!('featureFlags' in request.resource.data.keys()) || request.resource.data.featureFlags is map)
+        && (!('onboardingConfig' in request.resource.data.keys()) || request.resource.data.onboardingConfig is map)
+        && (!('firebaseRulesConfig' in request.resource.data.keys()) || request.resource.data.firebaseRulesConfig is map)
+        && (!('dataBindings' in request.resource.data.keys()) || request.resource.data.dataBindings is map)
+        && (!('notes' in request.resource.data.keys()) || request.resource.data.notes is list)
+        && (!('releaseNotes' in request.resource.data.keys()) || request.resource.data.releaseNotes is map)
+        && (!('rendererVersion' in request.resource.data.keys()) || request.resource.data.rendererVersion is string)
+        && (!('minRendererVersion' in request.resource.data.keys()) || request.resource.data.minRendererVersion is string);
+    }
+
+    function mobileEmployeeDesignShapeIsValid() {
+      return uiConfigHasVersion()
+        && request.resource.data.enabled is bool
+        && (!('templateName' in request.resource.data.keys()) || request.resource.data.templateName is string)
+        && (!('theme' in request.resource.data.keys()) || request.resource.data.theme is map)
+        && (!('bottomNav' in request.resource.data.keys()) || request.resource.data.bottomNav is map)
+        && (!('sections' in request.resource.data.keys()) || request.resource.data.sections is list)
+        && (!('taskCard' in request.resource.data.keys()) || request.resource.data.taskCard is map)
+        && (!('projectCard' in request.resource.data.keys()) || request.resource.data.projectCard is map)
+        && (!('topNav' in request.resource.data.keys()) || request.resource.data.topNav is map)
+        && (!('taskListConfig' in request.resource.data.keys()) || request.resource.data.taskListConfig is map)
+        && (!('profileActions' in request.resource.data.keys()) || request.resource.data.profileActions is map)
+        && (!('designSystem' in request.resource.data.keys()) || request.resource.data.designSystem is map)
+        && (!('animationConfig' in request.resource.data.keys()) || request.resource.data.animationConfig is map)
+        && (!('layoutConfig' in request.resource.data.keys()) || request.resource.data.layoutConfig is map)
+        && (!('navigationConfig' in request.resource.data.keys()) || request.resource.data.navigationConfig is map)
+        && (!('floatingTopNav' in request.resource.data.keys()) || request.resource.data.floatingTopNav is map)
+        && (!('floatingBottomNav' in request.resource.data.keys()) || request.resource.data.floatingBottomNav is map)
+        && (!('quickActionDock' in request.resource.data.keys()) || request.resource.data.quickActionDock is map)
+        && (!('homeLayout' in request.resource.data.keys()) || request.resource.data.homeLayout is map)
+        && (!('homeCardConfig' in request.resource.data.keys()) || request.resource.data.homeCardConfig is map)
+        && (!('screenConfigs' in request.resource.data.keys()) || request.resource.data.screenConfigs is map)
+        && (!('screenOverrides' in request.resource.data.keys()) || request.resource.data.screenOverrides is map)
+        && (!('profileCardConfig' in request.resource.data.keys()) || request.resource.data.profileCardConfig is map)
+        && (!('projectListConfig' in request.resource.data.keys()) || request.resource.data.projectListConfig is map)
+        && (!('dataBindings' in request.resource.data.keys()) || request.resource.data.dataBindings is map)
+        && (!('rendererCompatibility' in request.resource.data.keys()) || request.resource.data.rendererCompatibility is map)
+        && (!('rendererSafety' in request.resource.data.keys()) || request.resource.data.rendererSafety is map)
+        && (!('inboxConfig' in request.resource.data.keys()) || request.resource.data.inboxConfig is map)
+        && (!('profileFields' in request.resource.data.keys()) || request.resource.data.profileFields is list)
+        && (!('supportedWidgets' in request.resource.data.keys()) || request.resource.data.supportedWidgets is list)
+        && (!('notificationAlertConfig' in request.resource.data.keys()) || request.resource.data.notificationAlertConfig is map)
+        && (!('notificationSoundOptions' in request.resource.data.keys()) || request.resource.data.notificationSoundOptions is map)
+        && (!('projectPage' in request.resource.data.keys()) || request.resource.data.projectPage is map)
+        && (!('authUiPolicy' in request.resource.data.keys()) || request.resource.data.authUiPolicy is map)
+        && (!('featureFlags' in request.resource.data.keys()) || request.resource.data.featureFlags is map);
+    }
+
+    function uiConfigShapeIsValid(configId) {
+      return configId == 'mobileEmployee'
+        ? mobileEmployeeConfigShapeIsValid()
+        : (
+          (configId == 'mobileEmployeeDesign' || configId == 'mobileEmployeeDesignDraft')
+          ? mobileEmployeeDesignShapeIsValid()
+          : true
+        );
+    }
+
+    function uiConfigVersionCanCreate(configId) {
+      return uiConfigHasVersion();
+    }
+
+    function uiConfigVersionCanUpdate(configId) {
+      return uiConfigHasVersion()
+        && (
+          configId == 'mobileEmployeeDesignDraft'
+          ? request.resource.data.version >= resource.data.version
+          : request.resource.data.version > resource.data.version
+        );
+    }
+
+
+    // -----------------------------------------------------------------------
+    // Multi-Type Support Ticket helpers.
+    // -----------------------------------------------------------------------
+    function isSupportTicketType(ticketType) {
+      return ticketType in [
+        'itSupport',
+        'qaBug',
+        'projectBlocker',
+        'accessPermission',
+        'infrastructureDevOps',
+        'productionIncident',
+        'securityCompliance',
+        'dataReporting'
+      ];
+    }
+
+    function canReadSupportTicketQueue(companyId) {
+      return hasRole(companyId, [
+        'superAdmin',
+        'admin',
+        'itAdmin',
+        'devOps',
+        'projectManager',
+        'teamLead',
+        'qaTester'
+      ]) || isSuperAdmin();
+    }
+
+    function canCreateExtendedSupportTicket(companyId) {
+      return hasRole(companyId, [
+        'superAdmin',
+        'admin',
+        'itAdmin',
+        'devOps',
+        'projectManager',
+        'teamLead',
+        'qaTester'
+      ]) || isSuperAdmin();
+    }
+
+    function canCreateSupportTicket(companyId) {
+      return isCompanyMember(companyId)
+        && request.resource.data.companyId == companyId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.ticketType is string
+        && isSupportTicketType(request.resource.data.ticketType)
+        && (
+          canCreateExtendedSupportTicket(companyId)
+          || (
+            hasRole(companyId, ['employee', 'developer', 'designer'])
+            && request.resource.data.ticketType == 'itSupport'
+          )
+        );
+    }
+
+    function canManageSupportTicket(companyId) {
+      return canManageInfrastructure(companyId) || isSuperAdmin();
+    }
+
+    function canReadSupportTicket(companyId) {
+      return isSuperAdmin()
+        || canReadSupportTicketQueue(companyId)
+        || (signedIn() && resource.data.createdBy == request.auth.uid);
+    }
+
+    function supportTicketMessageCanRead(companyId, ticketId) {
+      return isSuperAdmin()
+        || canReadSupportTicketQueue(companyId)
+        || (signedIn() && exists(/databases/$(database)/documents/companies/$(companyId)/supportTickets/$(ticketId))
+            && get(/databases/$(database)/documents/companies/$(companyId)/supportTickets/$(ticketId)).data.createdBy == request.auth.uid);
+    }
+
+    function supportTicketMessageCanCreate(companyId, ticketId) {
+      return supportTicketMessageCanRead(companyId, ticketId)
+        && request.resource.data.senderId == request.auth.uid;
+    }
+
+    // Ticket schema used by the current Flutter app in /companies/{companyId}/tickets.
+    function appTicketPath(companyId, ticketId) {
+      return /databases/$(database)/documents/companies/$(companyId)/tickets/$(ticketId);
+    }
+
+    function canReadAppTicketById(companyId, ticketId) {
+      return signedIn()
+        && exists(appTicketPath(companyId, ticketId))
+        && (isCompanyMember(companyId) || isSuperAdmin())
+        && (
+          get(appTicketPath(companyId, ticketId)).data.createdBy == request.auth.uid
+          || canReadSupportTicketQueue(companyId)
+        );
+    }
+
+    function appTicketCategoryAndTeamIsValid() {
+      return (
+          request.resource.data.category == 'IT Support'
+          && request.resource.data.assignedTeam == 'itSupport'
+        ) || (
+          request.resource.data.category == 'Installation / Setup'
+          && request.resource.data.assignedTeam == 'itSupport'
+        ) || (
+          request.resource.data.category == 'QA / Bug Report'
+          && request.resource.data.assignedTeam == 'qualityAssurance'
+        ) || (
+          request.resource.data.category == 'Project / Delivery Blocker'
+          && request.resource.data.assignedTeam == 'projectManagement'
+        ) || (
+          request.resource.data.category == 'Access / Permission'
+          && request.resource.data.assignedTeam == 'itSupport'
+        ) || (
+          request.resource.data.category == 'Infrastructure / DevOps'
+          && request.resource.data.assignedTeam == 'devOps'
+        ) || (
+          request.resource.data.category == 'Production Incident'
+          && request.resource.data.assignedTeam == 'incidentResponse'
+        ) || (
+          request.resource.data.category == 'Security / Compliance'
+          && request.resource.data.assignedTeam == 'security'
+        ) || (
+          request.resource.data.category == 'Data / Reporting'
+          && request.resource.data.assignedTeam == 'projectManagement'
+        );
+    }
+
+    function appTicketWriteShapeIsValid(companyId) {
+      return request.resource.data.companyId == companyId
+        && appTicketCategoryAndTeamIsValid()
+        && request.resource.data.subject is string
+        && request.resource.data.description is string
+        && request.resource.data.priority in ['low', 'medium', 'high', 'urgent']
+        && request.resource.data.status in ['open', 'inProgress', 'waitingForUser', 'resolved', 'closed'];
+    }
+
+    function canManageAppTicket(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin', 'itAdmin', 'devOps']) || isSuperAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // In-app campaign permissions.
+    // Company Admin / company Super Admin can create, run, edit and delete
+    // campaigns for their own company. Platform Super Admin has full access.
+    // All active company members can read campaigns.
+    // -----------------------------------------------------------------------
+    function canManageCampaigns(companyId) {
+      return isSuperAdmin()
+        || (isCompanyMember(companyId)
+          && role(companyId) in ['superAdmin', 'admin']);
+    }
+
+    function canReadCampaigns(companyId) {
+      return isCompanyMember(companyId) || isSuperAdmin();
+    }
+
+    function canCreateCampaign(companyId) {
+      return canManageCampaigns(companyId)
+        && request.resource.data.companyId == companyId
+        && request.resource.data.createdBy == request.auth.uid;
+    }
+
+    function canUpdateCampaign(companyId) {
+      return canManageCampaigns(companyId)
+        && resource.data.companyId == companyId
+        && request.resource.data.companyId == companyId;
+    }
+
+    // -----------------------------------------------------------------------
+    // Security / brute-force collection.
+    // -----------------------------------------------------------------------
+    match /security/{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Top-level System & Plans & Billing Records
+    // -----------------------------------------------------------------------
+    match /system/{document=**} {
+      allow read: if signedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    match /plans/{document=**} {
+      allow read: if signedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    match /billing_records/{recordId} {
+      allow read: if isSuperAdmin() || signedIn();
+      allow create: if signedIn();
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // Legacy root collections.
+    // -----------------------------------------------------------------------
+    match /projects/{projectId} {
+      allow read: if signedIn()
+        && resource.data.companyId is string
+        && (isCompanyMember(resource.data.companyId) || isSuperAdmin());
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    match /tasks/{taskId} {
+      allow read: if signedIn()
+        && resource.data.companyId is string
+        && (isCompanyMember(resource.data.companyId) || isSuperAdmin());
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    match /members/{uid} {
+      allow read: if signedIn()
+        && resource.data.companyId is string
+        && (isCompanyMember(resource.data.companyId) || isSuperAdmin());
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    match /teams/{teamId} {
+      allow read: if signedIn()
+        && resource.data.companyId is string
+        && (isCompanyMember(resource.data.companyId) || isSuperAdmin());
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // Singular 'user' collection
+    // -----------------------------------------------------------------------
+    match /user/{uid} {
+      allow read: if signedIn()
+        && (
+          request.auth.uid == uid
+          || isSuperAdmin()
+          || canReadRootUserForPeopleAdmin()
+        );
+
+      allow update: if signedIn()
+        && (
+          isOwnSafeRootUserUpdate(uid)
+          || isSuperAdmin()
+          || canPeopleAdminUpdateRootUserRole(uid)
+        );
+
+      allow create: if signedIn()
+        && (request.auth.uid == uid || isSuperAdmin());
+
+      allow delete: if isSuperAdmin();
+
+      match /memberships/{companyId} {
+        allow read, write: if signedIn()
+          && request.auth.uid == uid;
+      }
+
+      match /fcmTokens/{tokenId} {
+        allow read, write, delete: if signedIn()
+          && request.auth.uid == uid;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Plural 'users' collection
+    // -----------------------------------------------------------------------
+    match /users/{uid} {
+      allow read: if signedIn()
+        && (
+          request.auth.uid == uid
+          || isSuperAdmin()
+          || canReadRootUserForPeopleAdmin()
+        );
+
+      allow update: if signedIn()
+        && (
+          isOwnSafeRootUserUpdate(uid)
+          || isSuperAdmin()
+          || canPeopleAdminUpdateRootUserRole(uid)
+        );
+
+      allow create: if signedIn()
+        && (request.auth.uid == uid || isSuperAdmin());
+
+      allow delete: if isSuperAdmin();
+
+      match /memberships/{companyId} {
+        allow read, write: if signedIn()
+          && request.auth.uid == uid;
+      }
+
+      match /fcmTokens/{tokenId} {
+        allow read, write, delete: if signedIn()
+          && request.auth.uid == uid;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Global platform UI configuration.
+    // Platform Super Admin publishes one configuration for all customer apps.
+    // -----------------------------------------------------------------------
+    match /platformUiConfigs/{configId} {
+      allow read: if signedIn();
+
+      allow create: if isSuperAdmin()
+        && uiConfigShapeIsValid(configId)
+        && uiConfigVersionCanCreate(configId);
+
+      allow update: if isSuperAdmin()
+        && uiConfigShapeIsValid(configId)
+        && uiConfigVersionCanUpdate(configId);
+
+      allow delete: if false;
+
+      match /versions/{versionId} {
+        allow read: if signedIn();
+        allow create, update: if isSuperAdmin();
+        allow delete: if false;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Company scoped data.
+    // -----------------------------------------------------------------------
+    match /companies/{companyId} {
+      allow read: if isCompanyMember(companyId) || isSuperAdmin();
+      allow create: if isSuperAdmin();
+      allow update: if canManageCompany(companyId)
+        || (signedIn() && resource.data.createdBy == request.auth.uid)
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'name', 'legalName', 'industry', 'timezone', 'email', 'phone', 'website', 'address', 'city', 'state', 'country', 'updatedAt', 'setupCompletedBy', 'setupCompletedAt', 'plan', 'renewalWarningCount', 'subscriptionStatus', 'currentPeriodEnd'
+           ]));
+      allow delete: if isSuperAdmin();
+
+      match /members/{uid} {
+        allow read: if (signedIn() && request.auth.uid == uid)
+          || isCompanyMember(companyId)
+          || isOwnInviteLookup()
+          || isSuperAdmin();
+
+        allow create: if canManagePeople(companyId)
+          || isInvitedSelfBootstrap(companyId, uid)
+          || isSuperAdmin();
+
+        allow update: if canManagePeople(companyId)
+          || isOwnSafeMemberUpdate(uid)
+          || (canEditAppraisals(companyId) && isSafeAppraisalUpdate())
+          || (canManageResignations(companyId)
+            && isSafeResignationMemberUpdate(companyId, uid))
+          || isSuperAdmin();
+
+        allow delete: if canManagePeople(companyId) || isSuperAdmin();
+
+        match /notifications/{notificationId} {
+          allow read: if signedIn()
+            && request.auth.uid == uid;
+
+          allow create: if canCreatePrivateNotification(companyId)
+            && request.resource.data.recipientId == uid;
+
+          allow update: if signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.recipientId == resource.data.recipientId;
+
+          allow delete: if signedIn()
+            && request.auth.uid == uid;
+        }
+
+        match /fcmTokens/{tokenId} {
+          allow read, create, update, delete: if signedIn()
+            && request.auth.uid == uid
+            && isCompanyMember(companyId);
+        }
+
+        match /employmentHistory/{historyId} {
+          allow read: if (signedIn() && request.auth.uid == uid)
+            || canEditAppraisals(companyId)
+            || isSuperAdmin();
+          allow create, update, delete: if false;
+        }
+      }
+
+      match /subscription/{docId} {
+        allow read: if isCompanyMember(companyId) || isSuperAdmin();
+        allow create, update: if isSuperAdmin() || canManageCompany(companyId);
+        allow delete: if false;
+      }
+
+      match /salarySlips/{slipId} {
+        allow read: if isCompanyMember(companyId) && (
+          resource.data.employeeId == request.auth.uid
+          || canEditAppraisals(companyId)
+          || canManagePeople(companyId)
+          || isSuperAdmin()
+        );
+        allow create, update: if canEditAppraisals(companyId)
+          || canManagePeople(companyId)
+          || isSuperAdmin();
+        allow delete: if canManageCompany(companyId) || isSuperAdmin();
+      }
+
+      match /financialAccounts/{accountCode} {
+        allow read: if canManageFinancialAccounts(companyId);
+
+        allow create: if canManageFinancialAccounts(companyId)
+          && request.resource.data.keys().hasAll([
+            'code',
+            'name',
+            'type',
+            'description',
+            'balance',
+            'updatedAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'code',
+            'name',
+            'type',
+            'description',
+            'balance',
+            'updatedAt'
+          ])
+          && request.resource.data.code == accountCode
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.type in [
+            'asset',
+            'liability',
+            'equity',
+            'income',
+            'expense'
+          ]
+          && request.resource.data.description is string
+          && (request.resource.data.balance is int
+            || request.resource.data.balance is float)
+          && request.resource.data.balance == 0
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if canManageFinancialAccounts(companyId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'code',
+            'name',
+            'type',
+            'description',
+            'balance',
+            'updatedAt'
+          ])
+          && request.resource.data.code == accountCode
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.type in [
+            'asset',
+            'liability',
+            'equity',
+            'income',
+            'expense'
+          ]
+          && request.resource.data.description is string
+          && request.resource.data.balance == resource.data.balance
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      match /financialLedger/{entryId} {
+        allow read: if canManageFinancialAccounts(companyId);
+
+        allow create: if canManageFinancialAccounts(companyId)
+          && request.resource.data.keys().hasAll([
+            'accountCode',
+            'type',
+            'amount',
+            'description',
+            'reference',
+            'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'accountCode',
+            'type',
+            'amount',
+            'description',
+            'reference',
+            'createdAt'
+          ])
+          && request.resource.data.accountCode is string
+          && request.resource.data.accountCode.size() > 0
+          && request.resource.data.type in ['debit', 'credit']
+          && (request.resource.data.amount is int
+            || request.resource.data.amount is float)
+          && request.resource.data.amount >= 0
+          && request.resource.data.description is string
+          && request.resource.data.reference is string
+          && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+
+      match /financialDocuments/{documentId} {
+        allow read: if canManageFinancialAccounts(companyId);
+
+        allow create: if canManageFinancialAccounts(companyId)
+          && request.resource.data.keys().hasAll([
+            'kind',
+            'number',
+            'partyName',
+            'partyGstin',
+            'description',
+            'placeOfSupply',
+            'taxableValue',
+            'gstRate',
+            'cgst',
+            'sgst',
+            'igst',
+            'taxTotal',
+            'total',
+            'supplyType',
+            'status',
+            'issueDate',
+            'createdBy',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'kind',
+            'number',
+            'partyName',
+            'partyGstin',
+            'description',
+            'placeOfSupply',
+            'taxableValue',
+            'gstRate',
+            'cgst',
+            'sgst',
+            'igst',
+            'taxTotal',
+            'total',
+            'supplyType',
+            'status',
+            'issueDate',
+            'createdBy',
+            'createdAt',
+            'updatedAt',
+            'projectId',
+            'projectName'
+          ])
+          && (
+            !request.resource.data.keys().hasAny(['projectId', 'projectName'])
+            || (
+              request.resource.data.keys().hasAll(['projectId', 'projectName'])
+              && request.resource.data.projectId is string
+              && request.resource.data.projectName is string
+              && exists(/databases/$(database)/documents/companies/$(companyId)/projects/$(request.resource.data.projectId))
+              && get(/databases/$(database)/documents/companies/$(companyId)/projects/$(request.resource.data.projectId)).data.name
+                == request.resource.data.projectName
+            )
+          )
+          && request.resource.data.kind in ['invoice', 'purchaseOrder', 'bill']
+          && request.resource.data.number is string
+          && request.resource.data.number.size() > 0
+          && request.resource.data.partyName is string
+          && request.resource.data.partyName.size() > 0
+          && request.resource.data.partyGstin is string
+          && request.resource.data.description is string
+          && request.resource.data.description.size() > 0
+          && request.resource.data.placeOfSupply is string
+          && request.resource.data.placeOfSupply.size() > 0
+          && (request.resource.data.taxableValue is int
+            || request.resource.data.taxableValue is float)
+          && request.resource.data.taxableValue > 0
+          && (request.resource.data.gstRate is int
+            || request.resource.data.gstRate is float)
+          && request.resource.data.gstRate >= 0
+          && request.resource.data.gstRate <= 100
+          && (request.resource.data.cgst is int || request.resource.data.cgst is float)
+          && (request.resource.data.sgst is int || request.resource.data.sgst is float)
+          && (request.resource.data.igst is int || request.resource.data.igst is float)
+          && (request.resource.data.taxTotal is int || request.resource.data.taxTotal is float)
+          && (request.resource.data.total is int || request.resource.data.total is float)
+          && request.resource.data.supplyType in ['interstate', 'intrastate']
+          && request.resource.data.status
+            == (request.resource.data.kind == 'purchaseOrder' ? 'draft' : 'unpaid')
+          && request.resource.data.issueDate is string
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if canManageFinancialAccounts(companyId)
+          && resource.data.kind in ['invoice', 'bill']
+          && resource.data.status != 'paid'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'paidAt',
+            'updatedAt'
+          ])
+          && request.resource.data.status == 'paid'
+          && request.resource.data.paidAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      match /leavePolicies/{policyId} {
+        allow read: if isCompanyMember(companyId) || isSuperAdmin();
+
+        allow create: if canManagePeople(companyId)
+          && isValidLeavePolicy()
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if canManagePeople(companyId)
+          && isValidLeavePolicy()
+          && request.resource.data.get('createdAt', null)
+            == resource.data.get('createdAt', null)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name',
+            'annualDays',
+            'paid',
+            'active',
+            'updatedBy',
+            'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      match /leaveRequests/{requestId} {
+        allow read: if isSuperAdmin()
+          || (isCompanyMember(companyId) && (
+            resource.data.get('employeeUid', null) == request.auth.uid
+            || resource.data.employeeId == request.auth.uid
+            || canManagePeople(companyId)
+            || canManageResignations(companyId)
+            || (
+              (
+                resource.data.get('managerApproverUid', null) == request.auth.uid
+                || resource.data.managerApproverId == request.auth.uid
+              )
+              && isEligibleLeaveManager(
+                companyId,
+                request.auth.uid,
+                resource.data.employeeId
+              )
+            )
+          ));
+
+        allow create: if isCompanyMember(companyId)
+          && role(companyId) != 'clientViewer'
+          && isValidLeaveRequestCreate(companyId);
+
+        allow update: if isCompanyMember(companyId) && (
+          (
+            (
+              resource.data.get('employeeUid', null) == request.auth.uid
+              || resource.data.employeeId == request.auth.uid
+            )
+            && resource.data.status in ['manager_pending', 'hr_pending']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'cancelledBy',
+              'cancelledAt',
+              'updatedAt'
+            ])
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.cancelledBy == request.auth.uid
+            && request.resource.data.cancelledAt == request.time
+            && request.resource.data.updatedAt == request.time
+          )
+          || (
+            resource.data.status == 'manager_pending'
+            && (
+              resource.data.get('managerApproverUid', null) == request.auth.uid
+              || resource.data.managerApproverId == request.auth.uid
+            )
+            && isEligibleLeaveManager(
+              companyId,
+              request.auth.uid,
+              resource.data.employeeId
+            )
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'managerDecision',
+              'managerDecisionBy',
+              'managerDecisionAt',
+              'updatedAt'
+            ])
+            && request.resource.data.managerDecision in ['approved', 'rejected']
+            && request.resource.data.status
+              == (request.resource.data.managerDecision == 'approved'
+                  ? 'hr_pending'
+                  : 'rejected')
+            && request.resource.data.managerDecisionBy == request.auth.uid
+            && request.resource.data.managerDecisionAt == request.time
+            && request.resource.data.updatedAt == request.time
+          )
+          || (
+            canManagePeople(companyId)
+            && resource.data.status == 'hr_pending'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'hrDecision',
+              'hrDecisionBy',
+              'hrDecisionAt',
+              'updatedAt'
+            ])
+            && request.resource.data.hrDecision in ['approved', 'rejected']
+            && request.resource.data.status == request.resource.data.hrDecision
+            && request.resource.data.hrDecisionBy == request.auth.uid
+            && request.resource.data.hrDecisionAt == request.time
+            && request.resource.data.updatedAt == request.time
+          )
+        );
+
+        allow delete: if false;
+      }
+
+      match /teams/{teamId} {
+        allow read: if isCompanyMember(companyId) || isSuperAdmin();
+        allow create, update, delete: if canManageTaskForces(companyId);
+      }
+
+      match /projects/{projectId} {
+        allow read: if isCompanyMember(companyId) || isSuperAdmin();
+        allow create: if canManageProjects(companyId);
+        allow update: if canEditProject(companyId);
+        allow delete: if canManageProjects(companyId);
+      }
+
+      match /tasks/{taskId} {
+        allow read: if canReadTaskDoc(companyId);
+
+        allow create: if canCreateTasks(companyId)
+          && taskWriteShapeIsValid(companyId);
+
+        allow update: if (
+            canEditTimeline(companyId)
+            || (
+              isAssignedToExistingTask()
+              && canMoveOwnTasks(companyId)
+              && isOwnSafeTaskProgressUpdate()
+            )
+          )
+          && taskWriteShapeIsValid(companyId);
+
+        allow delete: if canManageProjects(companyId);
+
+        match /comments/{commentId} {
+          allow read, create: if canReadTaskById(companyId, taskId);
+
+          allow update, delete: if canReadTaskById(companyId, taskId)
+            && resource.data.authorId == request.auth.uid;
+        }
+
+        match /attachments/{attachmentId} {
+          allow read, create: if canReadTaskById(companyId, taskId);
+
+          allow update, delete: if canViewFullProjectProgress(companyId)
+            || canManageInfrastructure(companyId);
+        }
+      }
+
+      // --- ALLOWS COLLECTION GROUP QUERY (watchAttachments) ---
+      match /{path=**}/attachments/{attachmentId} {
+        allow read: if signedIn();
+      }
+      // ----------------------------------------------------------
+
+      match /notifications/{notificationId} {
+        allow read: if signedIn()
+          && resource.data.recipientId == request.auth.uid;
+
+        allow create: if canCreatePrivateNotification(companyId);
+
+        allow update: if signedIn()
+          && resource.data.recipientId == request.auth.uid
+          && request.resource.data.recipientId == resource.data.recipientId;
+
+        allow delete: if signedIn()
+          && resource.data.recipientId == request.auth.uid;
+      }
+
+      match /notificationLogs/{logId} {
+        allow read: if canManageInfrastructure(companyId)
+          || canManageProjects(companyId)
+          || canManageTaskForces(companyId)
+          || isSuperAdmin();
+
+        allow create, update, delete: if false;
+      }
+
+      match /activityLogs/{activityLogId} {
+        allow read: if isCompanyMember(companyId) || isSuperAdmin();
+        allow create: if isCompanyMember(companyId) || isSuperAdmin();
+        allow update, delete: if false;
+      }
+
+      match /auditLogs/{auditLogId} {
+        allow read: if canViewAudit(companyId);
+        allow create: if isCompanyMember(companyId) || isSuperAdmin();
+        allow update, delete: if false;
+      }
+
+      match /employmentActions/{actionId} {
+        allow read: if canEditAppraisals(companyId)
+          || (isCompanyMember(companyId) && resource.data.employeeId == request.auth.uid)
+          || isSuperAdmin();
+
+        allow create: if canRecommendCareerActions(companyId)
+          && employmentActionCreateIsValid(companyId);
+
+        allow update, delete: if false;
+      }
+
+      match /appraisalTemplates/{templateId} {
+        allow read: if isCompanyMember(companyId) || isSuperAdmin();
+        allow create, update: if canReviewCareerActions(companyId);
+        allow delete: if canManageCompany(companyId);
+      }
+
+      match /monthlyAnalytics/{monthId} {
+        allow read: if canViewReports(companyId) || isSuperAdmin();
+        allow create, update, delete: if false;
+
+        match /{detailDocument=**} {
+          allow read: if canViewReports(companyId) || isSuperAdmin();
+          allow create, update, delete: if false;
+        }
+      }
+
+      match /attendanceSettings/{settingId} {
+        allow read: if isAttendanceMember(companyId) || isSuperAdmin();
+
+        allow create, update: if settingId == 'default'
+          && canManageAttendance(companyId)
+          && request.resource.data.keys().hasOnly([
+            'companyId',
+            'mode',
+            'updatedAt',
+            'updatedBy'
+          ])
+          && request.resource.data.companyId == companyId
+          && request.resource.data.mode in ['manual', 'fingerprint']
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedBy == request.auth.uid;
+
+        allow delete: if false;
+      }
+
+      match /fingerprintEnrollments/{employeeUid} {
+        function enrollmentMetadataKeysAreValid(data) {
+          return data is map && data.keys().hasOnly([
+            'companyId',
+            'employeeUid',
+            'employeeName',
+            'department',
+            'status',
+            'credentialId',
+            'createdAt',
+            'updatedAt',
+            'updatedBy'
+          ]);
+        }
+
+        function fingerprintEnrollmentShapeIsValid() {
+          return enrollmentMetadataKeysAreValid(request.resource.data)
+            && request.resource.data.companyId == companyId
+            && request.resource.data.employeeUid == employeeUid
+            && exists(memberPath(companyId, employeeUid))
+            && request.resource.data.employeeName is string
+            && request.resource.data.department is string
+            && request.resource.data.status in ['pending', 'registered']
+            && (
+              (
+                request.resource.data.status == 'pending'
+                && request.resource.data.credentialId == null
+              )
+              || (
+                request.resource.data.status == 'registered'
+                && request.resource.data.credentialId is string
+                && request.resource.data.credentialId.size() > 0
+              )
+            )
+            && request.resource.data.createdAt is timestamp
+            && request.resource.data.updatedAt is timestamp
+            && request.resource.data.updatedBy == request.auth.uid;
+        }
+
+        allow read: if canManageAttendance(companyId);
+
+        allow create, update: if canManageAttendance(companyId)
+          && fingerprintEnrollmentShapeIsValid();
+
+        allow delete: if false;
+
+        match /history/{historyId} {
+          allow read: if canManageAttendance(companyId);
+
+          allow create: if canManageAttendance(companyId)
+            && request.resource.data.keys().hasOnly([
+              'action',
+              'changedBy',
+              'changedAt',
+              'before',
+              'after'
+            ])
+            && request.resource.data.action in [
+              'created',
+              'enrollmentRequested',
+              'registered'
+            ]
+            && request.resource.data.changedBy == request.auth.uid
+            && request.resource.data.changedAt is timestamp
+            && (
+              request.resource.data.before == null
+              || enrollmentMetadataKeysAreValid(request.resource.data.before)
+            )
+            && enrollmentMetadataKeysAreValid(request.resource.data.after);
+
+          allow update, delete: if false;
+        }
+      }
+
+      match /attendanceRecords/{recordId} {
+        function isOwnAttendanceRecordPath() {
+          return recordId.matches(
+            '^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          );
+        }
+
+        function manualAttendanceIsEnabled() {
+          let settingsPath = /databases/$(database)/documents/companies/$(companyId)/attendanceSettings/default;
+          return !exists(settingsPath) || get(settingsPath).data.mode == 'manual';
+        }
+
+        function attendanceRecordShapeIsValid() {
+          return request.resource.data.keys().hasOnly([
+              'companyId',
+              'employeeUid',
+              'employeeName',
+              'department',
+              'dateKey',
+              'checkInAt',
+              'checkOutAt',
+              'status',
+              'notes',
+              'source',
+              'createdAt',
+              'updatedAt',
+              'updatedBy'
+            ])
+            && request.resource.data.companyId == companyId
+            && request.resource.data.employeeUid is string
+            && exists(memberPath(companyId, request.resource.data.employeeUid))
+            && request.resource.data.employeeName is string
+            && request.resource.data.department is string
+            && request.resource.data.dateKey is string
+            && request.resource.data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && (request.resource.data.checkInAt == null
+              || request.resource.data.checkInAt is timestamp)
+            && (request.resource.data.checkOutAt == null
+              || request.resource.data.checkOutAt is timestamp)
+            && (
+              request.resource.data.checkOutAt == null
+              || request.resource.data.checkInAt is timestamp
+            )
+            && request.resource.data.status in ['present', 'absent']
+            && request.resource.data.notes is string
+            && request.resource.data.notes.size() <= 300
+            && request.resource.data.source in ['admin', 'manual']
+            && request.resource.data.createdAt is timestamp
+            && request.resource.data.updatedAt is timestamp
+            && request.resource.data.updatedBy == request.auth.uid;
+        }
+
+        function manualPunchInIsValid() {
+          return isCompanyMember(companyId)
+            && manualAttendanceIsEnabled()
+            && request.resource.data.employeeUid == request.auth.uid
+            && recordId == request.auth.uid + '_' + request.resource.data.dateKey
+            && request.resource.data.source == 'manual'
+            && attendanceRecordShapeIsValid()
+            && request.resource.data.checkInAt == request.time
+            && request.resource.data.checkOutAt == null
+            && request.resource.data.status == 'present'
+            && request.resource.data.notes == ''
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.updatedBy == request.auth.uid;
+        }
+
+        function manualPunchOutIsValid() {
+          return isCompanyMember(companyId)
+            && manualAttendanceIsEnabled()
+            && resource.data.employeeUid == request.auth.uid
+            && recordId == request.auth.uid + '_' + resource.data.dateKey
+            && resource.data.checkInAt is timestamp
+            && resource.data.checkOutAt == null
+            && resource.data.status == 'present'
+            && request.resource.data.checkOutAt == request.time
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.updatedBy == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['checkOutAt', 'updatedAt', 'updatedBy']);
+        }
+
+        allow get: if canManageAttendance(companyId)
+          || (
+            isAttendanceMember(companyId)
+            && isOwnAttendanceRecordPath()
+            && (
+              resource == null
+              || resource.data.employeeUid == request.auth.uid
+            )
+          );
+
+        allow list: if canManageAttendance(companyId)
+          || (
+            isAttendanceMember(companyId)
+            && resource.data.employeeUid == request.auth.uid
+          );
+
+        allow create: if (
+            canManageAttendance(companyId)
+            && request.resource.data.source == 'admin'
+            && attendanceRecordShapeIsValid()
+          )
+          || manualPunchInIsValid();
+
+        allow update: if (
+            canManageAttendance(companyId)
+            && request.resource.data.source == 'admin'
+            && attendanceRecordShapeIsValid()
+            && request.resource.data.employeeUid == resource.data.employeeUid
+            && request.resource.data.dateKey == resource.data.dateKey
+          )
+          || manualPunchOutIsValid();
+
+        allow delete: if false;
+
+        match /editHistory/{editId} {
+          allow read: if canManageAttendance(companyId);
+
+          allow create: if canManageAttendance(companyId)
+            && request.resource.data.keys().hasOnly([
+              'action',
+              'changedBy',
+              'changedAt',
+              'before',
+              'after'
+            ])
+            && request.resource.data.action in ['created', 'updated']
+            && request.resource.data.changedBy == request.auth.uid
+            && request.resource.data.changedAt is timestamp
+            && (
+              request.resource.data.before == null
+              || request.resource.data.before is map
+            )
+            && request.resource.data.after is map;
+
+          allow update, delete: if false;
+        }
+      }
+
+      match /reports/{reportId} {
+        allow read: if canViewReports(companyId);
+
+        allow create, update, delete: if canGenerateReports(companyId);
+      }
+
+      match /dashboardStats/{statsDoc} {
+        allow read: if canViewFullProjectProgress(companyId);
+
+        allow write: if false;
+      }
+
+      match /settings/{settingDoc} {
+        allow read: if isCompanyMember(companyId)
+          || isSuperAdmin()
+          || (signedIn() && settingDoc == 'bootstrap');
+
+        allow create: if (
+            settingDoc == 'bootstrap'
+            && isSuperAdmin()
+          )
+          || (
+            canManageSettings(companyId)
+            && (
+              settingDoc != 'portalPosts'
+              || portalPostSettingsIsValid()
+            )
+          )
+          || (
+            isSuperAdmin()
+            && (
+              settingDoc != 'portalPosts'
+              || portalPostSettingsIsValid()
+            )
+          );
+
+        allow update: if canManageSettings(companyId)
+          && settingDoc != 'bootstrap'
+          && (
+            settingDoc != 'portalPosts'
+            || portalPostSettingsIsValid()
+          );
+
+        allow delete: if false;
+      }
+
+      // ---------------------------------------------------------------------
+      // Company In-App Campaigns
+      // ---------------------------------------------------------------------
+      // Supported path used by the campaign feature:
+      // companies/{companyId}/inAppCampaigns/{campaignId}
+      //
+      // Company Admin / company Super Admin can create, run (update status),
+      // edit and delete campaigns. All active company members can read them.
+      // ---------------------------------------------------------------------
+      match /inAppCampaigns/{campaignId} {
+        allow read: if canReadCampaigns(companyId);
+
+        allow create: if canCreateCampaign(companyId);
+
+        allow update: if canUpdateCampaign(companyId);
+
+        allow delete: if canManageCampaigns(companyId);
+
+        match /receipts/{uid} {
+          allow read: if signedIn()
+            && request.auth.uid == uid
+            && isCompanyMember(companyId);
+
+          allow create, update: if signedIn()
+            && request.auth.uid == uid
+            && isCompanyMember(companyId)
+            && request.resource.data.campaignId == campaignId
+            && request.resource.data.userId == uid;
+
+          allow delete: if signedIn()
+            && request.auth.uid == uid
+            && isCompanyMember(companyId);
+        }
+      }
+
+      // Backwards-compatible campaign collection alias.
+      // If the app currently uses /campaigns instead of /inAppCampaigns,
+      // the same permissions apply.
+      match /campaigns/{campaignId} {
+        allow read: if canReadCampaigns(companyId);
+
+        allow create: if canCreateCampaign(companyId);
+
+        allow update: if canUpdateCampaign(companyId);
+
+        allow delete: if canManageCampaigns(companyId);
+
+        match /receipts/{uid} {
+          allow read: if signedIn()
+            && request.auth.uid == uid
+            && isCompanyMember(companyId);
+
+          allow create, update: if signedIn()
+            && request.auth.uid == uid
+            && isCompanyMember(companyId)
+            && request.resource.data.campaignId == campaignId
+            && request.resource.data.userId == uid;
+
+          allow delete: if signedIn()
+            && request.auth.uid == uid
+            && isCompanyMember(companyId);
+        }
+      }
+
+      // --- APK EMULATOR / MOBILE UI CONFIG ---
+      // Company members can read the published UI config so the app can render it.
+      // Only Platform Super Admin can create or modify UI configuration.
+      match /uiConfigs/{configId} {
+        allow read: if isCompanyMember(companyId) || isSuperAdmin();
+
+        allow create: if isSuperAdmin()
+          && uiConfigShapeIsValid(configId)
+          && uiConfigVersionCanCreate(configId);
+
+        allow update: if isSuperAdmin()
+          && uiConfigShapeIsValid(configId)
+          && uiConfigVersionCanUpdate(configId);
+
+        allow delete: if false;
+
+        match /versions/{versionId} {
+          allow read: if isCompanyMember(companyId) || isSuperAdmin();
+
+          allow create, update: if isSuperAdmin();
+
+          allow delete: if false;
+        }
+      }
+
+      match /uiConfigMeta/{metaId} {
+        allow read: if isCompanyMember(companyId) || isSuperAdmin();
+
+        allow create, update: if isSuperAdmin();
+
+        allow delete: if false;
+      }
+      // -----------------------------------------------------------------
+
+      // ---------------------------------------------------------------------
+      // Multi-Type Support Tickets
+      // ---------------------------------------------------------------------
+      match /supportTickets/{ticketId} {
+        // Employees can read their own tickets. The shared queue is readable
+        // by PM/TL/QA/Admin/IT/DevOps/Super Admin roles.
+        allow read: if canReadSupportTicket(companyId);
+
+        // Employees/developers/designers can create IT Support only.
+        // QA/TL/Admin/IT Admin/DevOps/Company Super Admin can create all
+        // supported ticket types. Platform Super Admin has full access.
+        allow create: if canCreateSupportTicket(companyId);
+
+        // Only Company Admin, IT Admin, DevOps and Super Admins can change
+        // assignment/status or otherwise manage a ticket.
+        allow update, delete: if canManageSupportTicket(companyId);
+
+        match /messages/{messageId} {
+          allow read: if supportTicketMessageCanRead(companyId, ticketId);
+
+          allow create: if supportTicketMessageCanCreate(companyId, ticketId);
+
+          allow update, delete: if false;
+        }
+      }
+
+      // Current Flutter app tickets, including Cloudinary attachment metadata.
+      match /tickets/{ticketId} {
+        allow create: if isCompanyMember(companyId)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.status == 'open'
+          && (
+            request.resource.data.category in [
+              'IT Support',
+              'Installation / Setup',
+              'Access / Permission'
+            ]
+            || canCreateExtendedSupportTicket(companyId)
+          )
+          && appTicketWriteShapeIsValid(companyId);
+
+        allow read: if (
+            isCompanyMember(companyId)
+            && (
+              resource.data.createdBy == request.auth.uid
+              || canReadSupportTicketQueue(companyId)
+            )
+          ) || isSuperAdmin();
+
+        allow update: if canManageAppTicket(companyId)
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.companyId == resource.data.companyId
+          && request.resource.data.category == resource.data.category
+          && request.resource.data.assignedTeam == resource.data.assignedTeam
+          && appTicketWriteShapeIsValid(companyId);
+
+        allow delete: if hasRole(companyId, ['superAdmin', 'admin']) || isSuperAdmin();
+
+        match /messages/{messageId} {
+          allow read: if canReadAppTicketById(companyId, ticketId);
+
+          allow create: if canReadAppTicketById(companyId, ticketId)
+            && request.resource.data.senderId == request.auth.uid
+            && (
+              get(appTicketPath(companyId, ticketId)).data.createdBy == request.auth.uid
+              || canManageAppTicket(companyId)
+            );
+
+          allow update, delete: if false;
+        }
+      }
+
+      match /invites/{inviteId} {
+        allow read: if canManagePeople(companyId)
+          || (signedIn() && resource.data.email == request.auth.token.email);
+
+        allow create: if canManagePeople(companyId);
+
+        allow update: if canManagePeople(companyId)
+          || canClaimOwnInvite(companyId, inviteId);
+
+        allow delete: if canManagePeople(companyId);
+      }
+
+      // ---------------------------------------------------------------------
+      // Resignation & Termination Requests
+      // ---------------------------------------------------------------------
+      match /resignationRequests/{requestId} {
+        // Employee can read their own; HR/Admin/IT Admin/Super Admin can read all
+        allow read: if isSuperAdmin()
+          || (isCompanyMember(companyId) && (
+            request.auth.uid == requestId
+            || canManageResignations(companyId)
+          ));
+
+        // Employee can submit their own resignation (doc ID == their UID)
+        allow create: if signedIn()
+          && request.auth.uid == requestId
+          && isCompanyMember(companyId)
+          && isNotBlockedForResignation(companyId)
+          && request.resource.data.employeeUid == request.auth.uid
+          && request.resource.data.status == 'pending'
+          && request.resource.data.permanentlyTerminated == false
+          && request.resource.data.loginEnabled == true;
+
+        // Employee updates: ONLY withdraw (pullback) OR resubmit after rejected/withdrawn
+        allow update: if (
+            signedIn()
+            && request.auth.uid == requestId
+            && isCompanyMember(companyId)
+            && isNotBlockedForResignation(companyId)
+            && (
+              (
+                resource.data.status == 'pending'
+                && request.resource.data.status == 'withdrawn'
+                && request.resource.data.loginEnabled == resource.data.loginEnabled
+                && request.resource.data.permanentlyTerminated == false
+              )
+              ||
+              (
+                resource.data.status in ['rejected', 'withdrawn']
+                && request.resource.data.status == 'pending'
+                && request.resource.data.permanentlyTerminated == false
+              )
+            )
+          )
+          // HR / Admin / IT Admin / Super Admin updates: approve, reject, clearance, stop/resume/terminate
+          || (
+            (isSuperAdmin() || canManageResignations(companyId))
+            // Lock permanent termination so it cannot be reversed from the client
+            && !(
+              resource.data.get('permanentlyTerminated', false) == true
+              && request.resource.data.get('permanentlyTerminated', false) == false
+            )
+          );
+
+        // Keep resignation audit records immutable
+        allow delete: if false;
+      }
+
+      // FIXED SYNTAX ERROR HERE:
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+  }
+}

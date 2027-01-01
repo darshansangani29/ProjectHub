@@ -32,7 +32,8 @@ import 'package:project_management_dashboard/features/timeline/presentation/real
 import 'package:project_management_dashboard/features/billing/presentation/billing_screen.dart';
 import 'package:project_management_dashboard/features/billing/presentation/plan_selection_screen.dart';
 import 'package:project_management_dashboard/features/campaigns/presentation/campaigns_screen.dart';
-import 'package:project_management_dashboard/features/accounts/presentation/financial_accounts_screen.dart';
+import 'package:project_management_dashboard/features/accounts/presentation/finance_dashboard_screen.dart';
+import 'package:project_management_dashboard/features/leave_management/presentation/leave_management_screen.dart';
 import 'package:project_management_dashboard/features/resignation/presentation/resignation_screen.dart';
 
 const _hrPortalSections = <MainSection>[
@@ -40,6 +41,7 @@ const _hrPortalSections = <MainSection>[
   MainSection.employees,
   MainSection.appraisals,
   MainSection.attendance,
+  MainSection.leaveManagement,
   MainSection.resignation,
   MainSection.teams,
   MainSection.reports,
@@ -56,6 +58,7 @@ const _managerPortalSections = <MainSection>[
   MainSection.timeline,
   MainSection.appraisals,
   MainSection.meetings,
+  MainSection.leaveManagement,
   MainSection.teams,
   MainSection.employees,
   MainSection.tickets,
@@ -72,6 +75,7 @@ const _teamLeadPortalSections = <MainSection>[
   MainSection.timeline,
   MainSection.appraisals,
   MainSection.meetings,
+  MainSection.leaveManagement,
   MainSection.teams,
   MainSection.employees,
   MainSection.tickets,
@@ -84,6 +88,7 @@ const _itAdminPortalSections = <MainSection>[
   MainSection.dashboard,
   MainSection.employees,
   MainSection.attendance,
+  MainSection.leaveManagement,
   MainSection.resignation,
   MainSection.teams,
   MainSection.tickets,
@@ -96,12 +101,28 @@ const _itAdminPortalSections = <MainSection>[
 const _itSupportPortalSections = <MainSection>[
   MainSection.dashboard,
   MainSection.employees,
+  MainSection.leaveManagement,
   MainSection.teams,
   MainSection.tickets,
   MainSection.aiCopilot,
   MainSection.notifications,
   MainSection.profile,
 ];
+
+const _darkPortalNavigationRoles = <UserRole>{
+  UserRole.superAdmin,
+  UserRole.admin,
+  UserRole.accountant,
+  UserRole.hrManager,
+  UserRole.projectManager,
+  UserRole.teamLead,
+  UserRole.itAdmin,
+  UserRole.itSupport,
+};
+
+const _portalSidebarBackground = Color(0xFF2A3F54);
+const _portalSidebarSelected = Color(0xFF34495E);
+const _portalSidebarInactive = Color(0xFFE7E7E7);
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -281,8 +302,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final sections = roleSections
         .where(
           (item) =>
-              (state.isPortalPostActive(currentMember.role) ||
-                  isRolePortal) &&
+              (state.isPortalPostActive(currentMember.role) || isRolePortal) &&
               PermissionService.canAccessSection(currentMember, item),
         )
         .toList(growable: false);
@@ -398,6 +418,40 @@ class _AppShellState extends ConsumerState<AppShell> {
               ),
             ),
           ),
+          if (currentMember.role == UserRole.superAdmin ||
+              currentMember.role == UserRole.admin ||
+              currentMember.role == UserRole.itAdmin ||
+              currentMember.role == UserRole.hrManager)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: section == MainSection.resignation
+                      ? const Color(0xFFEDE9FE)
+                      : const Color(0xFFF5F3FF),
+                  foregroundColor: const Color(0xFF6D28D9),
+                  side: const BorderSide(color: Color(0xFFC4B5FD), width: 1.3),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                ),
+                onPressed: () {
+                  ref.read(currentSectionProvider.notifier).state =
+                      MainSection.resignation;
+                },
+                icon: const Icon(
+                  Icons.exit_to_app_rounded,
+                  size: 17,
+                  color: Color(0xFF7C3AED),
+                ),
+                label: const Text(
+                  'Resignation',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: OutlinedButton.icon(
@@ -486,6 +540,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       drawer: isDesktop
           ? null
           : Drawer(
+              backgroundColor:
+                  _darkPortalNavigationRoles.contains(currentMember.role)
+                      ? _portalSidebarBackground
+                      : null,
               child: SafeArea(
                 child: _NavList(
                   selected: section,
@@ -536,8 +594,12 @@ class _AppShellState extends ConsumerState<AppShell> {
       MainSection.teams => const TeamsScreen(),
       MainSection.employees => const EmployeesScreen(),
       MainSection.attendance => const AttendanceScreen(),
-      MainSection.financialAccounts => const FinancialAccountsScreen(),
-      MainSection.resignation => const ResignationScreen(),
+      MainSection.leaveManagement =>
+        const LeaveManagementScreen(adminPortalLayout: true),
+      MainSection.financialAccounts =>
+        const FinanceDashboardScreen(adminPortalLayout: true),
+      MainSection.resignation =>
+        const ResignationScreen(adminPortalLayout: true),
       MainSection.tickets => const TicketsScreen(),
       MainSection.aiCopilot => BrewHavenChatSheet(
           isEmbeddedPage: true,
@@ -885,7 +947,8 @@ class _SideBarState extends State<_SideBar>
   Widget _buildTimelineCompositedRail(BuildContext context) {
     const sideInset = 14.0;
     final hiddenDistance = widget.expandedWidth - widget.collapsedWidth;
-    final companyAdminNav = widget.member.role == UserRole.admin;
+    final companyAdminNav =
+        _darkPortalNavigationRoles.contains(widget.member.role);
 
     final expandedNavigation = Padding(
       padding: const EdgeInsets.all(14),
@@ -943,12 +1006,8 @@ class _SideBarState extends State<_SideBar>
                 width: widget.expandedWidth,
                 child: Card(
                   clipBehavior: Clip.hardEdge,
-                  color: companyAdminNav
-                      ? const Color(0xFF0B1728)
-                      : null,
-                  surfaceTintColor: companyAdminNav
-                      ? Colors.transparent
-                      : null,
+                  color: companyAdminNav ? _portalSidebarBackground : null,
+                  surfaceTintColor: companyAdminNav ? Colors.transparent : null,
                   margin: widget.placeOnRight
                       ? const EdgeInsets.fromLTRB(0, 12, sideInset, 14)
                       : const EdgeInsets.fromLTRB(sideInset, 12, 0, 14),
@@ -984,7 +1043,8 @@ class _SideBarState extends State<_SideBar>
     const sideInset = 14.0;
     final expandedContentWidth = widget.expandedWidth - sideInset;
     final collapsedContentWidth = widget.collapsedWidth - sideInset;
-    final companyAdminNav = widget.member.role == UserRole.admin;
+    final companyAdminNav =
+        _darkPortalNavigationRoles.contains(widget.member.role);
 
     final expandedNavigation = Padding(
       padding: const EdgeInsets.all(14),
@@ -1039,12 +1099,8 @@ class _SideBarState extends State<_SideBar>
               width: railWidth,
               child: Card(
                 clipBehavior: Clip.hardEdge,
-                color: companyAdminNav
-                    ? const Color(0xFF0B1728)
-                    : null,
-                surfaceTintColor: companyAdminNav
-                    ? Colors.transparent
-                    : null,
+                color: companyAdminNav ? _portalSidebarBackground : null,
+                surfaceTintColor: companyAdminNav ? Colors.transparent : null,
                 margin: widget.placeOnRight
                     ? const EdgeInsets.fromLTRB(0, 12, sideInset, 14)
                     : const EdgeInsets.fromLTRB(sideInset, 12, 0, 14),
@@ -1146,6 +1202,7 @@ class _NavList extends ConsumerWidget {
           MainSection.teams,
           MainSection.employees,
           MainSection.attendance,
+          MainSection.leaveManagement,
           MainSection.financialAccounts,
           MainSection.resignation,
           MainSection.tickets,
@@ -1171,25 +1228,15 @@ class _NavList extends ConsumerWidget {
     final sections = roleSections
         .where(
           (item) =>
-              (workspace.isPortalPostActive(member.role) ||
-                  isRolePortal) &&
+              (workspace.isPortalPostActive(member.role) || isRolePortal) &&
               PermissionService.canAccessSection(member, item),
         )
         .toList(growable: false);
     final compactLabels =
         collapsed && displayMode == NavigationDisplayMode.compact;
-    final companyAdminNav = [
-      UserRole.admin,
-      UserRole.projectManager,
-      UserRole.teamLead,
-      UserRole.itAdmin,
-      UserRole.itSupport,
-      UserRole.hrManager,
-    ].contains(member.role);
-    final navSelectedColor =
-        companyAdminNav ? const Color(0xFF246BFD) : null;
-    final navInactiveColor =
-        companyAdminNav ? const Color(0xFFB8C4D4) : null;
+    final companyAdminNav = _darkPortalNavigationRoles.contains(member.role);
+    final navSelectedColor = companyAdminNav ? _portalSidebarSelected : null;
+    final navInactiveColor = companyAdminNav ? _portalSidebarInactive : null;
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -1227,12 +1274,9 @@ class _NavList extends ConsumerWidget {
                   key: const ValueKey('expanded-brand'),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 6),
                   leading: CircleAvatar(
-                    backgroundColor: companyAdminNav
-                        ? const Color(0xFF1E293B)
-                        : null,
-                    foregroundColor: companyAdminNav
-                        ? Colors.white
-                        : null,
+                    backgroundColor:
+                        companyAdminNav ? _portalSidebarSelected : null,
+                    foregroundColor: companyAdminNav ? Colors.white : null,
                     child: const Icon(Icons.workspaces_rounded),
                   ),
                   title: Text(
@@ -1249,9 +1293,7 @@ class _NavList extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: companyAdminNav
-                          ? const Color(0xFF94A3B8)
-                          : null,
+                      color: companyAdminNav ? _portalSidebarInactive : null,
                     ),
                   ),
                   onTap: () {},
@@ -1273,7 +1315,7 @@ class _NavList extends ConsumerWidget {
                 onPressed: onToggle,
                 style: companyAdminNav
                     ? IconButton.styleFrom(
-                        foregroundColor: const Color(0xFFB8C4D4),
+                        foregroundColor: _portalSidebarInactive,
                       )
                     : null,
                 icon: AnimatedRotation(
@@ -1322,9 +1364,7 @@ class _NavList extends ConsumerWidget {
                               .colorScheme
                               .primary
                               .withOpacity(.10),
-                      selectedColor: companyAdminNav
-                          ? Colors.white
-                          : null,
+                      selectedColor: companyAdminNav ? Colors.white : null,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -1399,7 +1439,7 @@ class _CollapsedNavItem extends StatelessWidget {
       child: Material(
         color: selected
             ? (companyAdminNav
-                ? const Color(0xFF246BFD)
+                ? _portalSidebarSelected
                 : colorScheme.primary.withOpacity(.10))
             : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
@@ -1419,7 +1459,7 @@ class _CollapsedNavItem extends StatelessWidget {
                           color: selected
                               ? (companyAdminNav ? Colors.white : null)
                               : (companyAdminNav
-                                  ? const Color(0xFFB8C4D4)
+                                  ? _portalSidebarInactive
                                   : null),
                         ),
                         const SizedBox(height: 3),
@@ -1433,7 +1473,7 @@ class _CollapsedNavItem extends StatelessWidget {
                             color: selected
                                 ? (companyAdminNav ? Colors.white : null)
                                 : (companyAdminNav
-                                    ? const Color(0xFFB8C4D4)
+                                    ? _portalSidebarInactive
                                     : null),
                           ),
                         ),
@@ -1443,9 +1483,7 @@ class _CollapsedNavItem extends StatelessWidget {
                       section.icon,
                       color: selected
                           ? (companyAdminNav ? Colors.white : null)
-                          : (companyAdminNav
-                              ? const Color(0xFFB8C4D4)
-                              : null),
+                          : (companyAdminNav ? _portalSidebarInactive : null),
                     ),
             ),
           ),

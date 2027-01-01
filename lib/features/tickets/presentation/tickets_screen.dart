@@ -15,6 +15,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_enums.dart';
 import '../../../core/platform/android_file_picker_service.dart';
 import '../../../core/services/onesignal_api_service.dart';
+import '../../../core/widgets/admin_portal_page_frame.dart';
 import '../../../data/cloudinary/cloudinary_upload_service.dart';
 
 class _TicketTypeOption {
@@ -617,8 +618,7 @@ class _TicketsScreenState extends ConsumerState<TicketsScreen> {
       canViewQueue: canViewQueue,
     );
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+    return AdminPortalPageFrame(
       appBar: widget.showBackButton
           ? AppBar(
               backgroundColor: const Color(0xFF0284C7),
@@ -639,219 +639,167 @@ class _TicketsScreenState extends ConsumerState<TicketsScreen> {
               ),
             )
           : null,
-      body: SafeArea(
-        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: stream,
-          builder: (context, snapshot) {
-            if (stream == null) {
-              return const Center(
-                child: Text('Connect Firebase to view support tickets.'),
-              );
-            }
-            if (snapshot.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child:
-                      Text('Could not load support tickets: ${snapshot.error}'),
+      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: stream,
+        builder: (context, snapshot) {
+          if (stream == null) {
+            return const Center(
+              child: Text('Connect Firebase to view support tickets.'),
+            );
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child:
+                    Text('Could not load support tickets: ${snapshot.error}'),
+              ),
+            );
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final firestoreTickets =
+              snapshot.data?.docs.map(_TicketRecord.fromDoc).toList() ??
+                  <_TicketRecord>[];
+          firestoreTickets.sort((a, b) {
+            final byUpdate = b.updatedAt.compareTo(a.updatedAt);
+            return byUpdate != 0
+                ? byUpdate
+                : b.createdAt.compareTo(a.createdAt);
+          });
+
+          final allTickets = firestoreTickets;
+
+          // If a ticket is selected for the full #TicketNo Details view (image_57bb93.png),
+          // keep it synced with live Firestore updates if available.
+          if (_selectedTicketForDetails != null) {
+            final updatedMatch = allTickets
+                .where((t) => t.id == _selectedTicketForDetails!.id)
+                .toList();
+            final activeTicket = updatedMatch.isNotEmpty
+                ? updatedMatch.first
+                : _selectedTicketForDetails!;
+
+            return _StructuredTicketDetailsView(
+              ticket: activeTicket,
+              companyId: companyId,
+              currentUid: member.uid,
+              currentName: member.displayName.trim().isEmpty
+                  ? workspace.user.email
+                  : member.displayName.trim(),
+              currentRole: member.role,
+              canManage: canManage,
+              onBackToList: () =>
+                  setState(() => _selectedTicketForDetails = null),
+            );
+          }
+
+          final filtered = _applyFilters(allTickets);
+
+          return AdminDashboardPanel(
+            title: 'My Dashboard',
+            action: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0284C7),
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
                 ),
-              );
-            }
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            final firestoreTickets =
-                snapshot.data?.docs.map(_TicketRecord.fromDoc).toList() ??
-                    <_TicketRecord>[];
-            firestoreTickets.sort((a, b) {
-              final byUpdate = b.updatedAt.compareTo(a.updatedAt);
-              return byUpdate != 0
-                  ? byUpdate
-                  : b.createdAt.compareTo(a.createdAt);
-            });
-
-            final allTickets = firestoreTickets;
-
-            // If a ticket is selected for the full #TicketNo Details view (image_57bb93.png),
-            // keep it synced with live Firestore updates if available.
-            if (_selectedTicketForDetails != null) {
-              final updatedMatch = allTickets
-                  .where((t) => t.id == _selectedTicketForDetails!.id)
-                  .toList();
-              final activeTicket = updatedMatch.isNotEmpty
-                  ? updatedMatch.first
-                  : _selectedTicketForDetails!;
-
-              return _StructuredTicketDetailsView(
-                ticket: activeTicket,
-                companyId: companyId,
-                currentUid: member.uid,
-                currentName: member.displayName.trim().isEmpty
-                    ? workspace.user.email
-                    : member.displayName.trim(),
-                currentRole: member.role,
-                canManage: canManage,
-                onBackToList: () =>
-                    setState(() => _selectedTicketForDetails = null),
-              );
-            }
-
-            final filtered = _applyFilters(allTickets);
-
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 720;
-                final hPad = isWide ? 24.0 : 14.0;
-
-                return ListView(
-                  padding: EdgeInsets.fromLTRB(hPad, 18, hPad, 32),
-                  children: [
-                    // Top Dashboard Title & Raise Ticket CTA Bar
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'My Dashboard',
+              ),
+              onPressed: () =>
+                  TicketsScreen.showCreateTicketModal(context, ref),
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+              label: const Text(
+                'Raise New Ticket',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            contentBuilder: (context, isWide) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _MspStatsAndChartSection(
+                  tickets: allTickets,
+                  periodFilter: _periodFilter,
+                  selectedFilter: _boxFilter,
+                  onPeriodChanged: (val) => setState(() => _periodFilter = val),
+                  isWide: isWide,
+                ),
+                const SizedBox(height: 24),
+                _MspTicketFilterBoxesRow(
+                  tickets: allTickets,
+                  selectedFilter: _boxFilter,
+                  onSelectFilter: (val) => setState(() => _boxFilter = val),
+                  isWide: isWide,
+                ),
+                const SizedBox(height: 22),
+                _MspQueueToolbar(
+                  count: filtered.length,
+                  sortAsc: _sortAsc,
+                  searchController: _searchController,
+                  searchQuery: _searchQuery,
+                  onToggleSort: () => setState(() => _sortAsc = !_sortAsc),
+                  onSearchChanged: (val) => setState(() => _searchQuery = val),
+                ),
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                if (filtered.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 36),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.confirmation_number_outlined,
+                            size: 38,
+                            color: Color(0xFF94A3B8),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'No support tickets match this filter.',
                             style: TextStyle(
-                              color: Color(0xFF334155),
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF64748B),
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF0284C7),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 13),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          onPressed: () =>
-                              TicketsScreen.showCreateTicketModal(context, ref),
-                          icon: const Icon(Icons.add_circle_outline_rounded,
-                              size: 18),
-                          label: const Text(
-                            'Raise New Ticket',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Main White MSP Manager Card Container (matches image_57bb5b.jpg)
-                    Container(
-                      padding: EdgeInsets.all(isWide ? 24 : 16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFDDE3EC)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0A0F172A),
-                            blurRadius: 18,
-                            offset: Offset(0, 6),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: () => setState(() => _boxFilter = 'all'),
+                            child: const Text('Show all tickets'),
                           ),
                         ],
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // 1. My Stats + Period Filter Tabs + 3 Icon Metrics + Green Bar Chart (image_57bb5b.jpg)
-                          _MspStatsAndChartSection(
-                            tickets: allTickets,
-                            periodFilter: _periodFilter,
-                            selectedFilter: _boxFilter,
-                            onPeriodChanged: (val) =>
-                                setState(() => _periodFilter = val),
-                            isWide: isWide,
-                          ),
-                          const SizedBox(height: 24),
-
-                          // 2. 5 Interactive Filter KPI Boxes Row (image_57bb5b.jpg)
-                          _MspTicketFilterBoxesRow(
-                            tickets: allTickets,
-                            selectedFilter: _boxFilter,
-                            onSelectFilter: (val) =>
-                                setState(() => _boxFilter = val),
-                            isWide: isWide,
-                          ),
-                          const SizedBox(height: 22),
-
-                          // 3. Queue Toolbar (showing count, sort, and search)
-                          _MspQueueToolbar(
-                            count: filtered.length,
-                            sortAsc: _sortAsc,
-                            searchController: _searchController,
-                            searchQuery: _searchQuery,
-                            onToggleSort: () =>
-                                setState(() => _sortAsc = !_sortAsc),
-                            onSearchChanged: (val) =>
-                                setState(() => _searchQuery = val),
-                          ),
-                          const Divider(height: 1, color: Color(0xFFE2E8F0)),
-
-                          // 4. Ticket Rows List (image_57bb5b.jpg)
-                          if (filtered.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 36),
-                              child: Center(
-                                child: Column(
-                                  children: [
-                                    const Icon(
-                                        Icons.confirmation_number_outlined,
-                                        size: 38,
-                                        color: Color(0xFF94A3B8)),
-                                    const SizedBox(height: 10),
-                                    const Text(
-                                      'No support tickets match this filter.',
-                                      style: TextStyle(
-                                        color: Color(0xFF64748B),
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    TextButton(
-                                      onPressed: () =>
-                                          setState(() => _boxFilter = 'all'),
-                                      child: const Text('Show all tickets'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                          else
-                            for (var i = 0; i < filtered.length; i++) ...[
-                              if (i > 0)
-                                const Divider(
-                                    height: 1, color: Color(0xFFE2E8F0)),
-                              _MspTicketRowItem(
-                                ticket: filtered[i],
-                                companyName:
-                                    workspace.company.name.trim().isEmpty
-                                        ? 'Company Workspace'
-                                        : workspace.company.name.trim(),
-                                canManage: canManage,
-                                onOpenDetails: () => setState(() =>
-                                    _selectedTicketForDetails = filtered[i]),
-                                onQuickStatusChange: (newStatus) =>
-                                    _updateTicketStatus(
-                                        companyId, filtered[i], newStatus),
-                              ),
-                            ],
-                        ],
+                    ),
+                  )
+                else
+                  for (var i = 0; i < filtered.length; i++) ...[
+                    if (i > 0)
+                      const Divider(
+                        height: 1,
+                        color: Color(0xFFE2E8F0),
+                      ),
+                    _MspTicketRowItem(
+                      ticket: filtered[i],
+                      companyName: workspace.company.name.trim().isEmpty
+                          ? 'Company Workspace'
+                          : workspace.company.name.trim(),
+                      canManage: canManage,
+                      onOpenDetails: () => setState(
+                        () => _selectedTicketForDetails = filtered[i],
+                      ),
+                      onQuickStatusChange: (newStatus) => _updateTicketStatus(
+                        companyId,
+                        filtered[i],
+                        newStatus,
                       ),
                     ),
                   ],
-                );
-              },
-            );
-          },
-        ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

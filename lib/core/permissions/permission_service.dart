@@ -169,6 +169,7 @@ class PermissionService {
       ].contains(member.role);
 
   static bool canManageFinancialAccounts(Member member) => [
+        UserRole.superAdmin,
         UserRole.admin,
         UserRole.accountant,
       ].contains(member.role);
@@ -244,11 +245,14 @@ class PermissionService {
           UserRole.itSupport,
         ].contains(member.role),
       MainSection.attendance => member.role != UserRole.clientViewer,
-      MainSection.financialAccounts =>
-        canManageFinancialAccounts(member),
-      MainSection.resignation =>
-        [UserRole.admin, UserRole.itAdmin, UserRole.hrManager]
-            .contains(member.role),
+      MainSection.leaveManagement => member.role != UserRole.clientViewer,
+      MainSection.financialAccounts => canManageFinancialAccounts(member),
+      MainSection.resignation => [
+          UserRole.superAdmin,
+          UserRole.admin,
+          UserRole.itAdmin,
+          UserRole.hrManager,
+        ].contains(member.role),
       // Everyone except Client Viewer can open Tickets and raise/track their own IT request.
       // Tester, Team Lead, Admin and IT/DevOps roles can also raise broader internal ticket types.
       // The shared queue is visible to Team Lead, Project Manager, QA/Tester, IT/DevOps and admin roles.

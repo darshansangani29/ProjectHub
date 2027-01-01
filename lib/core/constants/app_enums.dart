@@ -36,6 +36,7 @@ enum MainSection {
   teams,
   employees,
   attendance,
+  leaveManagement,
   financialAccounts,
   resignation,
   tickets,
@@ -162,8 +163,7 @@ extension UserRoleX on UserRole {
         UserRole.qaTester,
         UserRole.designer,
         UserRole.devOps,
-        UserRole.employee
-        ,
+        UserRole.employee,
         UserRole.accountant
       ].contains(this);
   bool get isReadOnly => this == UserRole.clientViewer;
@@ -318,7 +318,8 @@ extension MainSectionX on MainSection {
         MainSection.teams => 'Teams',
         MainSection.employees => 'Employees',
         MainSection.attendance => 'Attendance',
-        MainSection.financialAccounts => 'Financial Accounts',
+        MainSection.leaveManagement => 'Leave Management',
+        MainSection.financialAccounts => 'Finance',
         MainSection.resignation => 'Resignation',
         MainSection.tickets => 'Support Tickets',
         MainSection.aiCopilot => 'AI Copilot',
@@ -340,6 +341,7 @@ extension MainSectionX on MainSection {
         MainSection.teams => Icons.groups_rounded,
         MainSection.employees => Icons.badge_rounded,
         MainSection.attendance => Icons.fingerprint_rounded,
+        MainSection.leaveManagement => Icons.event_available_rounded,
         MainSection.financialAccounts => Icons.account_balance_wallet_rounded,
         MainSection.resignation => Icons.exit_to_app_rounded,
         MainSection.tickets => Icons.support_agent_rounded,
